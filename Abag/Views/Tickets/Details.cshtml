@@ -1,0 +1,307 @@
+@model TicketDetailsViewModel
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = $"Ticket {Ui.TicketNo(t.Id)}";
+    ViewData["Nav"] = "tickets";
+}
+<div class="page" data-live="ticket">
+    <a class="back" href="/Tickets"><icon name="chevron-left" />Back to tickets</a>
+
+    <div class="ticket-head">
+        <div>
+            <div class="tc-top">
+                <span class="ticket-no">@Ui.TicketNo(t.Id)</span>
+                <partial name="_StatusBadge" model="t.Status" />
+                <partial name="_PriorityBadge" model="t.Priority" />
+                @if (Model.IsStaff && Model.ResponseOverdue)
+                {
+                    <span class="badge tone-danger"><icon name="clock" />Response overdue</span>
+                }
+            </div>
+            <h1>@t.Title</h1>
+            <p class="muted">Reported by <strong>@t.Requester?.FullName</strong> · <time datetime="@Ui.Iso(t.CreatedAt)">@Ui.Local(t.CreatedAt)</time></p>
+        </div>
+        @if (Model.CanClaim || Model.CanAssign || (Model.IsAdmin && t.Status != TicketStatus.Closed))
+        {
+            <div class="head-actions">
+                @if (Model.CanClaim)
+                {
+                    <form method="post" asp-antiforgery="true" action="/Tickets/Claim/@t.Id" data-ajax>
+                        <button class="btn btn-primary"><icon name="user-plus" />Claim ticket</button>
+                    </form>
+                }
+                @if (Model.CanAssign)
+                {
+                    <details class="menu">
+                        <summary class="btn btn-ghost"><icon name="list" />Actions</summary>
+                        <div class="menu-pop">
+                            <button type="button" class="menu-item" data-open="#assign-dialog"><icon name="user" />@(t.AssignedTechnicianId is null ? "Assign" : "Reassign")…</button>
+                            @if (t.AssignedTechnicianId is not null)
+                            {
+                                <form method="post" asp-antiforgery="true" action="/Tickets/Assign/@t.Id" data-ajax data-confirm="Return this ticket to the unassigned queue?">
+                                    <input type="hidden" name="technicianId" value="" />
+                                    <button class="menu-item"><icon name="inbox" />Return to queue</button>
+                                </form>
+                            }
+                            <form method="post" asp-antiforgery="true" action="/Tickets/ChangeStatus/@t.Id" data-ajax data-confirm="Close this ticket? Closed tickets become read-only." data-confirm-ok="Close ticket" data-confirm-danger>
+                                <input type="hidden" name="status" value="@TicketStatus.Closed" />
+                                <input type="hidden" name="version" value="@t.Version" />
+                                <button class="menu-item danger"><icon name="lock" />Close ticket</button>
+                            </form>
+                        </div>
+                    </details>
+                }
+            </div>
+        }
+    </div>
+
+    <partial name="_FlowRail" model="Model" />
+
+    <div class="ticket-layout">
+        <div class="ticket-main">
+            <section class="card">
+                <h2 class="card-title">What's going on</h2>
+                <p class="prewrap">@t.Description</p>
+            </section>
+
+            @if (!string.IsNullOrEmpty(t.ResolutionSummary) && t.Status is TicketStatus.Resolved or TicketStatus.Closed)
+            {
+                <section class="card resolution">
+                    <h2 class="card-title"><icon name="check-circle" />Resolution</h2>
+                    <p class="prewrap">@t.ResolutionSummary</p>
+                    @if (t.ResolvedAt is not null)
+                    {
+                        <p class="muted small">Resolved @Ui.Local(t.ResolvedAt.Value)@(t.AssignedTechnician is not null ? $" by {t.AssignedTechnician.FullName}" : "")</p>
+                    }
+                </section>
+            }
+
+            @if (Model.IsRequester && (Model.CanConfirm || t.Status == TicketStatus.WaitingOnUser))
+            {
+                <section class="card callout @(Model.CanConfirm ? "callout-good" : "callout-warn")">
+                    @if (Model.CanConfirm)
+                    {
+                        <div>
+                            <h2>Is the problem fixed?</h2>
+                            <p>IT marked this ticket as resolved. Confirm to close it, or reopen it if the problem is still there.</p>
+                        </div>
+                        <div class="callout-actions">
+                            <form method="post" asp-antiforgery="true" action="/Tickets/Confirm/@t.Id" data-ajax>
+                                <button class="btn btn-primary"><icon name="check" />Yes, it's fixed</button>
+                            </form>
+                            <form method="post" asp-antiforgery="true" action="/Tickets/Reopen/@t.Id" data-ajax data-confirm="Reopen this ticket? IT will be notified that the problem isn't fixed." data-confirm-ok="Reopen ticket">
+                                <button class="btn btn-ghost"><icon name="refresh" />Reopen ticket</button>
+                            </form>
+                        </div>
+                    }
+                    else
+                    {
+                        <div>
+                            <h2>IT is waiting for your reply</h2>
+                            <p>Read the latest message below and answer it. Your ticket goes back to In Progress when you reply.</p>
+                        </div>
+                    }
+                </section>
+            }
+
+            <section class="card">
+                <div class="card-head">
+                    <h2>Activity</h2>
+                    <span class="muted small">@Model.Timeline.Count update@(Model.Timeline.Count == 1 ? "" : "s")</span>
+                </div>
+                <ol class="timeline">
+                    @foreach (var item in Model.Timeline)
+                    {
+                        if (item.Kind == "event")
+                        {
+                            <li class="tl-event">
+                                <span class="tl-icon"><icon name="@item.Icon" /></span>
+                                <span><strong>@item.ActorName</strong> @item.Text</span>
+                                <time datetime="@Ui.Iso(item.When)" title="@Ui.Local(item.When)">@Ui.Ago(item.When)</time>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="tl-msg @(item.Kind == "note" ? "is-note" : item.ActorIsStaff ? "is-staff" : "is-requester")">
+                                <span class="avatar" aria-hidden="true">@Ui.Initials(item.ActorName)</span>
+                                <div class="bubble">
+                                    <div class="bubble-head">
+                                        <strong>@item.ActorName</strong>
+                                        @if (item.Kind == "note") { <span class="badge tone-note"><icon name="eye-off" />Internal note · staff only</span> }
+                                        else if (item.ActorIsStaff) { <span class="badge tone-staff">IT</span> }
+                                        <time datetime="@Ui.Iso(item.When)" title="@Ui.Local(item.When)">@Ui.Ago(item.When)</time>
+                                    </div>
+                                    <p class="prewrap">@item.Text</p>
+                                </div>
+                            </li>
+                        }
+                    }
+                </ol>
+            </section>
+
+            @if (Model.CanReply || Model.CanNote)
+            {
+                <section class="card composer">
+                    <form method="post" asp-antiforgery="true" action="/Tickets/Reply/@t.Id" data-ajax data-reset novalidate>
+                        @if (Model.CanNote)
+                        {
+                            <div class="seg seg-tabs" role="radiogroup" aria-label="Message type">
+                                @if (Model.CanReply)
+                                {
+                                    <label class="seg-item"><input type="radio" name="IsInternal" value="false" checked /><span><icon name="message" />Reply to requester</span></label>
+                                }
+                                <label class="seg-item"><input type="radio" name="IsInternal" value="true" checked="@(!Model.CanReply)" /><span><icon name="note" />Internal note</span></label>
+                            </div>
+                        }
+                        else
+                        {
+                            <input type="hidden" name="IsInternal" value="false" />
+                        }
+                        <label for="reply-body" class="sr-only">Message</label>
+                        <textarea id="reply-body" name="Body" rows="4" maxlength="4000" required
+                                  placeholder="@(Model.IsRequester ? "Write a reply to IT…" : "Write a message…")"></textarea>
+                        <div class="composer-foot">
+                            <span class="hint composer-hint">@(Model.IsStaff ? "The requester sees replies here and gets a notification. Internal notes are never shown to them." : "IT will be notified of your reply.")</span>
+                            <button class="btn btn-primary"><icon name="send" />Send</button>
+                        </div>
+                    </form>
+                </section>
+            }
+            else if (t.Status == TicketStatus.Closed)
+            {
+                <p class="readonly-note"><icon name="lock" />This ticket is closed and read-only.@(Model.IsAdmin ? " Use the Flow Rail to reopen it." : "")</p>
+            }
+            else if (Model.IsStaff && !Model.CanReply)
+            {
+                <p class="readonly-note"><icon name="info" />Claim this ticket to reply to the requester.</p>
+            }
+        </div>
+
+        <aside class="ticket-side">
+            <section class="card">
+                <h2 class="card-title">Details</h2>
+                <dl class="props">
+                    <dt>Requester</dt>
+                    <dd><span class="person"><span class="avatar sm" aria-hidden="true">@Ui.Initials(t.Requester?.FullName)</span>@t.Requester?.FullName</span></dd>
+
+                    <dt>Assigned to</dt>
+                    <dd>
+                        @if (t.AssignedTechnician is not null)
+                        {
+                            <span class="person"><span class="avatar sm" aria-hidden="true">@Ui.Initials(t.AssignedTechnician.FullName)</span>@t.AssignedTechnician.FullName</span>
+                        }
+                        else { <span class="muted">Not assigned yet</span> }
+                    </dd>
+
+                    <dt>Category</dt>
+                    <dd>@t.Category?.Name</dd>
+
+                    <dt>Priority</dt>
+                    <dd>
+                        @if (Model.CanChangePriority)
+                        {
+                            <form method="post" asp-antiforgery="true" action="/Tickets/ChangePriority/@t.Id" data-ajax data-autosubmit class="inline-form">
+                                <input type="hidden" name="version" value="@t.Version" />
+                                <label for="priority-select" class="sr-only">Priority</label>
+                                <select id="priority-select" name="priority">
+                                    @foreach (var p in Enum.GetValues<TicketPriority>().OrderByDescending(x => x))
+                                    {
+                                        <option value="@p" selected="@(t.Priority == p)">@p</option>
+                                    }
+                                </select>
+                            </form>
+                        }
+                        else { <partial name="_PriorityBadge" model="t.Priority" /> }
+                    </dd>
+
+                    <dt>Submitted</dt>
+                    <dd><time datetime="@Ui.Iso(t.CreatedAt)">@Ui.Local(t.CreatedAt)</time></dd>
+
+                    <dt>Last update</dt>
+                    <dd><time datetime="@Ui.Iso(t.UpdatedAt)" title="@Ui.Local(t.UpdatedAt)">@Ui.Ago(t.UpdatedAt)</time></dd>
+
+                    @if (t.ResolvedAt is not null)
+                    {
+                        <dt>Resolved</dt>
+                        <dd>@Ui.Local(t.ResolvedAt.Value) <span class="muted small">(after @Ui.Duration(t.ResolvedAt.Value - t.CreatedAt))</span></dd>
+                    }
+                    @if (t.ClosedAt is not null)
+                    {
+                        <dt>Closed</dt>
+                        <dd>@Ui.Local(t.ClosedAt.Value)</dd>
+                    }
+                </dl>
+            </section>
+
+            @if (Model.IsStaff)
+            {
+                <section class="card">
+                    <h2 class="card-title">Response target</h2>
+                    <p class="muted small">@t.Priority priority: first response within @TicketRules.TargetText(t.Priority) (BR-10, monitoring only).</p>
+                    @if (t.FirstResponseAt is not null)
+                    {
+                        var met = TicketRules.ResponseMet(t);
+                        <p class="target @(met ? "is-met" : "is-missed")">
+                            <icon name="@(met ? "check-circle" : "alert")" />
+                            @(met ? "Met" : "Missed"): first response after @Ui.Duration(t.FirstResponseAt.Value - t.CreatedAt)
+                        </p>
+                    }
+                    else if (Model.ResponseOverdue)
+                    {
+                        <p class="target is-missed"><icon name="alert" />Overdue by @Ui.Duration(DateTime.UtcNow - Model.ResponseDue)</p>
+                    }
+                    else if (t.IsActive)
+                    {
+                        <p class="target"><icon name="clock" />Due @Ui.Local(Model.ResponseDue)</p>
+                    }
+                </section>
+            }
+        </aside>
+    </div>
+
+    @if (Model.CanAssign)
+    {
+        <dialog class="dialog" id="assign-dialog" aria-labelledby="assign-title">
+            <form method="post" asp-antiforgery="true" action="/Tickets/Assign/@t.Id" data-ajax>
+                <div class="dialog-head">
+                    <span class="dialog-icon tone-info"><icon name="user" /></span>
+                    <h2 id="assign-title">@(t.AssignedTechnicianId is null ? "Assign" : "Reassign") ticket @Ui.TicketNo(t.Id)</h2>
+                </div>
+                @if (Model.Technicians.Count == 0)
+                {
+                    <p class="dialog-text">There are no active technicians. Add one from the Users page first.</p>
+                }
+                else
+                {
+                    <fieldset class="pick-list">
+                        <legend class="sr-only">Technician</legend>
+                        @foreach (var opt in Model.Technicians)
+                        {
+                            var tech = opt.User;
+                            var suggested = opt.Profile?.SpecializationId == t.CategoryId;
+                            <label class="pick">
+                                <input type="radio" name="technicianId" value="@tech.Id" checked="@(tech.Id == t.AssignedTechnicianId)" required />
+                                <span class="avatar sm" aria-hidden="true">@Ui.Initials(tech.FullName)</span>
+                                <span class="pick-text">
+                                    <strong>@tech.FullName</strong>
+                                    <span class="muted small">
+                                        @(opt.Profile?.Specialization?.Name ?? "No specialization") · @opt.OpenTickets open
+                                        @if (tech.Id == t.AssignedTechnicianId) { <text>· current</text> }
+                                    </span>
+                                </span>
+                                <span class="pick-badges">
+                                    @if (suggested) { <span class="badge tone-staff"><icon name="sparkle" />Matches category</span> }
+                                    @if (opt.Profile is not null) { <span class="badge @opt.Profile.Availability.Css()"><icon name="@opt.Profile.Availability.Icon()" />@opt.Profile.Availability.Label()</span> }
+                                </span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+                    <button class="btn btn-primary" disabled="@(Model.Technicians.Count == 0)">Assign</button>
+                </div>
+            </form>
+        </dialog>
+    }
+</div>

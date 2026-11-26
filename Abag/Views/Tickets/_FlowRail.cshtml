@@ -1,0 +1,82 @@
+@model TicketDetailsViewModel
+@{
+    var t = Model.Ticket;
+    var currentIndex = Array.IndexOf(TicketRules.FlowOrder, t.Status);
+}
+@* The Flow Rail (TRK-2): shows the current status with text + icon, and lets staff change it (ASG-4, ASG-5). *@
+<nav class="flow-rail" aria-label="Ticket status">
+    <ol>
+        @for (var i = 0; i < TicketRules.FlowOrder.Length; i++)
+        {
+            var s = TicketRules.FlowOrder[i];
+            var isCurrent = s == t.Status;
+            var isPast = i < currentIndex && !(s == TicketStatus.WaitingOnUser && t.Status != TicketStatus.WaitingOnUser);
+            var canMove = Model.AllowedStatuses.Contains(s);
+            <li class="flow-step @s.Css() @(isCurrent ? "is-current" : "") @(isPast ? "is-past" : "") @(canMove ? "is-reachable" : "")">
+                @if (canMove && s == TicketStatus.Resolved)
+                {
+                    @* Resolving needs a resolution summary, so this step opens a dialog instead of saving at once. *@
+                    <button type="button" class="flow-btn" data-open="#resolve-dialog" aria-label="Move ticket to Resolved">
+                        <span class="flow-dot"><icon name="@s.Icon()" /></span>
+                        <span class="flow-label">@s.Label()</span>
+                        <span class="flow-hint">Move here</span>
+                    </button>
+                }
+                else if (canMove)
+                {
+                    <form method="post" asp-antiforgery="true" action="/Tickets/ChangeStatus/@t.Id" data-ajax
+                          data-confirm="@(s == TicketStatus.Closed ? "Close this ticket? Closed tickets become read-only." : null)"
+                          data-confirm-ok="@(s == TicketStatus.Closed ? "Close ticket" : null)">
+                        <input type="hidden" name="status" value="@s" />
+                        <input type="hidden" name="version" value="@t.Version" />
+                        <button class="flow-btn" aria-label="Move ticket to @s.Label()">
+                            <span class="flow-dot"><icon name="@s.Icon()" /></span>
+                            <span class="flow-label">@s.Label()</span>
+                            <span class="flow-hint">Move here</span>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="flow-btn" aria-current="@(isCurrent ? "step" : null)">
+                        <span class="flow-dot"><icon name="@(isPast ? "check" : s.Icon())" /></span>
+                        <span class="flow-label">@s.Label()</span>
+                        @if (isCurrent) { <span class="flow-hint">Current</span> }
+                    </div>
+                }
+            </li>
+        }
+    </ol>
+    @if (!Model.IsStaff)
+    {
+        <p class="flow-plain"><icon name="info" />@t.Status.Plain()</p>
+    }
+    else if (Model.AllowedStatuses.Count > 0)
+    {
+        <p class="flow-plain"><icon name="info" />Click a highlighted step to change the status. It saves immediately.</p>
+    }
+</nav>
+
+@if (Model.AllowedStatuses.Contains(TicketStatus.Resolved))
+{
+    <dialog class="dialog dialog-wide" id="resolve-dialog" aria-labelledby="resolve-title">
+        <form method="post" asp-antiforgery="true" action="/Tickets/ChangeStatus/@t.Id" data-ajax novalidate>
+            <input type="hidden" name="status" value="@TicketStatus.Resolved" />
+            <input type="hidden" name="version" value="@t.Version" />
+            <div class="dialog-head">
+                <span class="dialog-icon tone-good"><icon name="check-circle" /></span>
+                <h2 id="resolve-title">Mark ticket @Ui.TicketNo(t.Id) as resolved</h2>
+            </div>
+            <p class="dialog-text">Record what was wrong and how you fixed it. The requester will see this and can confirm or reopen the ticket.</p>
+            <div class="field">
+                <label for="resolution">How was it fixed?</label>
+                <textarea id="resolution" name="resolution" rows="5" maxlength="2000" required
+                          placeholder="e.g. Replaced the HDMI cable at the wall plate and tested with the user's laptop."></textarea>
+            </div>
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+                <button class="btn btn-primary"><icon name="check" />Mark resolved</button>
+            </div>
+        </form>
+    </dialog>
+}

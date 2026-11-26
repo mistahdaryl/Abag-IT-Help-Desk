@@ -1,0 +1,51 @@
+@model List<ContactMessage>
+@{
+    ViewData["Title"] = "Messages";
+    ViewData["Nav"] = "messages";
+    var unreadOnly = (bool)(ViewData["Unread"] ?? false);
+    var unreadCount = (int)(ViewData["UnreadCount"] ?? 0);
+}
+<div class="page narrow" data-live="messages">
+    <div class="page-head">
+        <div>
+            <h1>Messages</h1>
+            <p class="muted">Sent from the Contact form. @(unreadCount == 0 ? "All read." : $"{unreadCount} unread.")</p>
+        </div>
+    </div>
+    <div class="tabs">
+        <a class="tab @(unreadOnly ? "" : "is-active")" href="/Messages">All</a>
+        <a class="tab @(unreadOnly ? "is-active" : "")" href="/Messages?unread=true">Unread @if (unreadCount > 0) { <span class="count">@unreadCount</span> }</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_Empty" model="@(("mail", "No messages", "Messages sent from the About & Contact page appear here."))" /></div>
+    }
+    else
+    {
+        <ul class="msg-list">
+            @foreach (var m in Model)
+            {
+                <li class="card msg @(m.IsRead ? "" : "is-unread")">
+                    <div class="msg-head">
+                        <div>
+                            <strong>@m.Subject</strong>
+                            @if (!m.IsRead) { <span class="badge tone-staff">New</span> }
+                            <br /><span class="muted small">@m.Name · <a href="mailto:@m.Email">@m.Email</a> · <time datetime="@Ui.Iso(m.CreatedAt)" title="@Ui.Local(m.CreatedAt)">@Ui.Ago(m.CreatedAt)</time></span>
+                        </div>
+                        <div class="msg-actions">
+                            <form method="post" asp-antiforgery="true" action="/Messages/ToggleRead/@m.Id" data-ajax>
+                                <button class="btn btn-ghost btn-sm"><icon name="@(m.IsRead ? "mail" : "check")" />@(m.IsRead ? "Mark unread" : "Mark read")</button>
+                            </form>
+                            <form method="post" asp-antiforgery="true" action="/Messages/Delete/@m.Id" data-ajax
+                                  data-confirm="Delete the message &quot;@m.Subject&quot; from @m.Name? This can't be undone." data-confirm-ok="Delete" data-confirm-danger>
+                                <button class="btn btn-ghost btn-sm" aria-label="Delete message"><icon name="trash" />Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                    <p class="prewrap">@m.Message</p>
+                </li>
+            }
+        </ul>
+    }
+</div>

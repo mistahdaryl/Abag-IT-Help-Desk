@@ -1,0 +1,137 @@
+@model DashboardViewModel
+@{
+    var isAdmin = Model.Role == Roles.Administrator;
+    var isTech = Model.Role == Roles.Technician;
+    var maxDay = Math.Max(1, Model.Daily.Max(d => Math.Max(d.Created, d.Resolved)));
+    var activeTotal = Model.PriorityMix.Values.Sum();
+}
+<div class="stat-grid">
+    @foreach (var c in Model.Cards)
+    {
+        <a class="card stat tone-@c.Tone" href="@c.Url">
+            <span class="stat-icon"><icon name="@c.Icon" /></span>
+            <span class="stat-value">@c.Value</span>
+            <span class="stat-label">@c.Label</span>
+            @if (c.Hint is not null) { <span class="stat-hint">@c.Hint</span> }
+        </a>
+    }
+</div>
+
+@if (Model.Total == 0 && !isAdmin)
+{
+    <div class="card">
+        @if (isTech)
+        {
+            <partial name="_Empty" model="@(("inbox", "Nothing assigned to you yet", "Claim a ticket from the unassigned queue to get started."))" />
+            <div class="center"><a class="btn btn-primary" href="/Tickets?tech=none&status=active"><icon name="user-plus" />See unassigned tickets</a></div>
+        }
+        else
+        {
+            <partial name="_Empty" model="@(("ticket", "You haven't submitted any tickets", "When something isn't working, send a ticket and IT will take it from there."))" />
+            <div class="center"><a class="btn btn-primary" href="/Tickets/Create"><icon name="plus" />Submit your first ticket</a></div>
+        }
+    </div>
+}
+else
+{
+    <div class="grid-2">
+        <section class="card">
+            <div class="card-head">
+                <h2>Ticket activity</h2>
+                <span class="muted small">Last 14 days</span>
+            </div>
+            <div class="legend"><span class="key key-created"></span>Submitted <span class="key key-resolved"></span>Resolved</div>
+            <div class="bars" role="img" aria-label="Tickets submitted and resolved per day over the last 14 days">
+                @foreach (var d in Model.Daily)
+                {
+                    <div class="bar-col" title="@d.Date.ToString("MMM d"): @d.Created submitted, @d.Resolved resolved">
+                        <div class="bar-pair">
+                            <span class="bar bar-created" style="height:@(d.Created * 100 / maxDay)%"></span>
+                            <span class="bar bar-resolved" style="height:@(d.Resolved * 100 / maxDay)%"></span>
+                        </div>
+                        <span class="bar-label">@d.Date.ToString("M/d")</span>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Resolution progress</h2>
+                <span class="muted small">@(isAdmin ? "All tickets" : isTech ? "Assigned to you" : "Your tickets")</span>
+            </div>
+            <div class="progress-ring">
+                <div class="ring" style="--p:@Model.DonePercent" role="img" aria-label="@Model.DonePercent percent resolved or closed">
+                    <span><strong>@Model.DonePercent%</strong><small>done</small></span>
+                </div>
+                <ul class="status-list">
+                    @foreach (var s in TicketRules.FlowOrder)
+                    {
+                        <li><partial name="_StatusBadge" model="s" /><strong>@Model.StatusMix[s]</strong></li>
+                    }
+                </ul>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Priority of open tickets</h2>
+                <span class="muted small">@activeTotal open</span>
+            </div>
+            @if (activeTotal == 0)
+            {
+                <partial name="_Empty" model="@(("check-circle", "No open tickets", "Everything is resolved. Nice work."))" />
+            }
+            else
+            {
+                <ul class="hbars">
+                    @foreach (var p in Enum.GetValues<TicketPriority>().OrderByDescending(x => x))
+                    {
+                        var n = Model.PriorityMix[p];
+                        <li>
+                            <partial name="_PriorityBadge" model="p" />
+                            <span class="hbar-track"><span class="hbar @p.Css()" style="width:@(n * 100 / activeTotal)%"></span></span>
+                            <strong>@n</strong>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Recent activity</h2>
+            </div>
+            @if (Model.Recent.Count == 0)
+            {
+                <partial name="_Empty" model="@(("clock", "No activity yet", "Updates on tickets will show up here."))" />
+            }
+            else
+            {
+                <ul class="feed">
+                    @foreach (var r in Model.Recent)
+                    {
+                        <li>
+                            <span class="feed-icon"><icon name="@Ui.ActivityIcon(r.Action)" /></span>
+                            <div>
+                                <a href="/Tickets/Details/@r.TicketId"><strong>@r.ActorName</strong> @Ui.Describe(r.Action, r.OldValue, r.NewValue)</a>
+                                <span class="feed-meta">@Ui.TicketNo(r.TicketId) · @r.TicketTitle · <time datetime="@Ui.Iso(r.When)" title="@Ui.Local(r.When)">@Ui.Ago(r.When)</time></span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+
+    @if (isAdmin)
+    {
+        <section class="card">
+            <div class="card-head">
+                <h2>Technician workload</h2>
+                <a class="link" href="/Analytics">See analytics<icon name="chevron-right" /></a>
+            </div>
+            <partial name="_Workload" model="Model.Workload" />
+        </section>
+    }
+}

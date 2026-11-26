@@ -1,0 +1,85 @@
+@model TicketCreateViewModel
+@{
+    ViewData["Title"] = "New ticket";
+    ViewData["Nav"] = "new";
+}
+<div class="page narrow">
+    <div class="page-head">
+        <div>
+            <h1>New ticket</h1>
+            <p class="muted">Tell IT what's wrong. The more detail you give, the faster it gets fixed.</p>
+        </div>
+    </div>
+
+    <form method="post" asp-action="Create" novalidate class="card form" data-once>
+        <div asp-validation-summary="ModelOnly" class="alert alert-error" role="alert"></div>
+        @if (Model.Categories.Count == 0)
+        {
+            <div class="alert alert-warning" role="alert"><icon name="alert" />No ticket categories are available right now. Please contact an administrator.</div>
+        }
+
+        <div class="field">
+            <label asp-for="Title"></label>
+            <input asp-for="Title" maxlength="150" placeholder="e.g. Printer on 2nd floor not working" autofocus data-count="150" aria-describedby="title-count" />
+            <span class="hint counter" id="title-count"></span>
+            <span asp-validation-for="Title" class="field-error"></span>
+        </div>
+
+        <div class="form-row">
+            <div class="field">
+                <label asp-for="CategoryId"></label>
+                <select asp-for="CategoryId" asp-items="Model.Categories">
+                    <option value="">Choose a category</option>
+                </select>
+                <span asp-validation-for="CategoryId" class="field-error"></span>
+            </div>
+            <div class="field">
+                <span class="label" id="priority-label">Priority</span>
+                <div class="seg" role="radiogroup" aria-labelledby="priority-label">
+                    @foreach (var p in Enum.GetValues<TicketPriority>())
+                    {
+                        <label class="seg-item @p.Css()">
+                            <input type="radio" name="Priority" value="@p" checked="@(Model.Priority == p)" />
+                            <span><icon name="@p.Icon()" />@p</span>
+                        </label>
+                    }
+                </div>
+                <span asp-validation-for="Priority" class="field-error"></span>
+            </div>
+        </div>
+
+        <details class="hint-box">
+            <summary><icon name="info" />Which priority should I pick?</summary>
+            <ul>
+                <li><strong>Critical</strong>: many people can't work, or a security problem. IT aims to respond within 1 hour.</li>
+                <li><strong>High</strong>: you can't do your job. Response within 4 hours.</li>
+                <li><strong>Medium</strong>: something is broken but there's a workaround. Response within 1 business day.</li>
+                <li><strong>Low</strong>: a request or minor annoyance. Response within 3 business days.</li>
+            </ul>
+        </details>
+
+        <div class="field">
+            <label asp-for="Description"></label>
+            <textarea asp-for="Description" rows="7" maxlength="4000" data-count="4000" aria-describedby="desc-count"
+                      placeholder="What happened? What were you doing? Copy any error message you saw."></textarea>
+            <span class="hint counter" id="desc-count"></span>
+            <span asp-validation-for="Description" class="field-error"></span>
+        </div>
+
+        <section class="triage" data-triage aria-live="polite">
+            <div class="triage-head">
+                <div>
+                    <strong><icon name="sparkle" />Not sure which category or priority?</strong>
+                    <p class="hint">Get a suggestion based on what you wrote. You can change it before submitting.</p>
+                </div>
+                <button type="button" class="btn btn-ghost" data-triage-run><icon name="sparkle" />Suggest</button>
+            </div>
+            <div class="triage-result" hidden></div>
+        </section>
+
+        <div class="form-actions">
+            <a class="btn btn-ghost" href="/Tickets">Cancel</a>
+            <button type="submit" class="btn btn-primary"><icon name="send" />Submit ticket</button>
+        </div>
+    </form>
+</div>

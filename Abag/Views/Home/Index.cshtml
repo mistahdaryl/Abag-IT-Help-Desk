@@ -1,0 +1,46 @@
+@{
+    ViewData["Title"] = "Home";
+    ViewData["Nav"] = "home";
+    var me = Actor.From(User);
+}
+<div class="page">
+    <section class="hero">
+        <div>
+            <p class="eyebrow">@DateTime.Now.ToString("dddd, MMMM d")</p>
+            <h1>@Ui.Greeting(), @Ui.FirstName(me.Name).</h1>
+            <p class="muted">
+                @if (me.IsAdmin) { <text>Here's how the help desk is doing today.</text> }
+                else if (me.IsTechnician) { <text>Here's your queue and what needs attention first.</text> }
+                else { <text>Report a problem or check on the ones you've already sent.</text> }
+            </p>
+        </div>
+        <div class="shortcuts">
+            @if (me.IsAdmin)
+            {
+                <a class="btn btn-primary" href="/Tickets?tech=none&status=active"><icon name="user-plus" />Assign tickets</a>
+                <a class="btn btn-ghost" href="/Analytics"><icon name="chart" />Analytics</a>
+                <a class="btn btn-ghost" href="/Users/Create"><icon name="users" />Add user</a>
+            }
+            else if (me.IsTechnician)
+            {
+                <a class="btn btn-primary" href="/Tickets"><icon name="inbox" />Open my queue</a>
+                <a class="btn btn-ghost" href="/Tickets?tech=none&status=active"><icon name="user-plus" />Claim a ticket</a>
+            }
+            else
+            {
+                <a class="btn btn-primary" href="/Tickets/Create"><icon name="plus" />New ticket</a>
+                <a class="btn btn-ghost" href="/Tickets?status=active"><icon name="ticket" />My open tickets</a>
+            }
+        </div>
+    </section>
+
+    <div data-load="/Home/Overview" aria-busy="true">
+        <div class="stat-grid">
+            @for (var i = 0; i < 4; i++) { <div class="card skeleton sk-stat"></div> }
+        </div>
+        <div class="grid-2">
+            <div class="card skeleton sk-panel"></div>
+            <div class="card skeleton sk-panel"></div>
+        </div>
+    </div>
+</div>

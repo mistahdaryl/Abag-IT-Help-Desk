@@ -1,0 +1,30 @@
+@model (int Page, int TotalPages, int TotalCount, string Noun)
+@{
+    string Href(int p)
+    {
+        var parts = Context.Request.Query
+            .Where(kv => !string.Equals(kv.Key, "page", StringComparison.OrdinalIgnoreCase))
+            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}")
+            .Append($"page={p}");
+        return Context.Request.Path + "?" + string.Join("&", parts);
+    }
+}
+@if (Model.TotalCount > 0)
+{
+    <nav class="pager" aria-label="Pages">
+        <span class="pager-info">@Model.TotalCount @(Model.TotalCount == 1 ? Model.Noun : Model.Noun.EndsWith("y") ? Model.Noun[..^1] + "ies" : Model.Noun + "s") · page @Model.Page of @Model.TotalPages</span>
+        @if (Model.TotalPages > 1)
+        {
+            <span class="pager-links">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn btn-ghost btn-sm" href="@Href(Model.Page - 1)" data-page="@(Model.Page - 1)"><icon name="chevron-left" />Previous</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a class="btn btn-ghost btn-sm" href="@Href(Model.Page + 1)" data-page="@(Model.Page + 1)">Next<icon name="chevron-right" /></a>
+                }
+            </span>
+        }
+    </nav>
+}

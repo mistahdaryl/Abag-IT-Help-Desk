@@ -1,0 +1,65 @@
+@model List<Notification>
+@{
+    ViewData["Title"] = "Notifications";
+    ViewData["Nav"] = "notifications";
+    var unreadOnly = (bool)(ViewData["Unread"] ?? false);
+    var unreadCount = (int)(ViewData["UnreadCount"] ?? 0);
+    var currentPage = (int)(ViewData["Page"] ?? 1);
+    var pages = (int)(ViewData["TotalPages"] ?? 1);
+}
+<div class="page narrow" data-live="notifications">
+    <div class="page-head">
+        <div>
+            <h1>Notifications</h1>
+            <p class="muted">@(unreadCount == 0 ? "You're all caught up." : $"{unreadCount} unread")</p>
+        </div>
+        @if (unreadCount > 0)
+        {
+            <form method="post" asp-antiforgery="true" action="/Notifications/MarkAllRead" data-ajax>
+                <button class="btn btn-ghost"><icon name="check" />Mark all as read</button>
+            </form>
+        }
+    </div>
+
+    <div class="tabs" role="tablist">
+        <a class="tab @(unreadOnly ? "" : "is-active")" href="/Notifications" aria-current="@(unreadOnly ? null : "page")">All</a>
+        <a class="tab @(unreadOnly ? "is-active" : "")" href="/Notifications?unread=true" aria-current="@(unreadOnly ? "page" : null)">Unread @if (unreadCount > 0) { <span class="count">@unreadCount</span> }</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="card"><partial name="_Empty" model="@(("bell", unreadOnly ? "No unread notifications" : "No notifications yet", "You'll be notified here when your tickets are assigned, change status or get a reply."))" /></div>
+    }
+    else
+    {
+        <ul class="notes card">
+            @foreach (var n in Model)
+            {
+                <li class="note @(n.IsRead ? "" : "is-unread")">
+                    <span class="note-dot" aria-hidden="true"></span>
+                    <a class="note-body" href="/Notifications/Open/@n.Id">
+                        @if (!n.IsRead) { <span class="sr-only">Unread: </span> }
+                        <span>@n.Message</span>
+                        <time datetime="@Ui.Iso(n.CreatedAt)" title="@Ui.Local(n.CreatedAt)">@Ui.Ago(n.CreatedAt)</time>
+                    </a>
+                    @if (!n.IsRead)
+                    {
+                        <form method="post" asp-antiforgery="true" action="/Notifications/MarkRead/@n.Id" data-ajax>
+                            <button class="btn btn-ghost btn-sm" aria-label="Mark as read"><icon name="check" /></button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
+        @if (pages > 1)
+        {
+            <nav class="pager" aria-label="Pages">
+                <span class="pager-info">Page @currentPage of @pages</span>
+                <span class="pager-links">
+                    @if (currentPage > 1) { <a class="btn btn-ghost btn-sm" href="/Notifications?unread=@unreadOnly&page=@(currentPage - 1)"><icon name="chevron-left" />Previous</a> }
+                    @if (currentPage < pages) { <a class="btn btn-ghost btn-sm" href="/Notifications?unread=@unreadOnly&page=@(currentPage + 1)">Next<icon name="chevron-right" /></a> }
+                </span>
+            </nav>
+        }
+    }
+</div>

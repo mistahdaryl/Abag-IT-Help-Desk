@@ -1,0 +1,23 @@
+@model AuditListViewModel
+@{
+    ViewData["Title"] = "Audit log";
+    ViewData["Nav"] = "audit";
+}
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Audit log</h1>
+            <p class="muted">Sign-ins, failed logins, account changes and ticket changes, with who did it and when. Visible to administrators only.</p>
+        </div>
+    </div>
+    <form class="filters card" method="get" action="/Audit" data-filter="#audit-list" role="search" aria-label="Search the audit log">
+        <div class="field search-field">
+            <label for="aq" class="sr-only">Search</label>
+            <icon name="search" />
+            <input type="search" id="aq" name="q" value="@Model.Q" placeholder="Search by action, user or details (e.g. LoginFailed)" autocomplete="off" />
+        </div>
+    </form>
+    <div id="audit-list" class="list-region" aria-live="polite">
+        <partial name="_AuditList" model="Model" />
+    </div>
+</div>

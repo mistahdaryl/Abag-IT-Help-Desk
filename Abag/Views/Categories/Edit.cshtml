@@ -1,0 +1,26 @@
+@model CategoryFormViewModel
+@{
+    ViewData["Title"] = "Edit category";
+    ViewData["Nav"] = "categories";
+}
+<div class="page narrow">
+    <a class="back" href="/Categories"><icon name="chevron-left" />Back to categories</a>
+    <div class="page-head"><div><h1>Edit category</h1><p class="muted">Renaming updates the name on all existing tickets.</p></div></div>
+    <form method="post" asp-action="Edit" novalidate class="card form">
+        <input type="hidden" asp-for="Id" />
+        <div class="field">
+            <label asp-for="Name"></label>
+            <input asp-for="Name" maxlength="50" />
+            <span asp-validation-for="Name" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Description">Description <span class="muted">(optional)</span></label>
+            <textarea asp-for="Description" rows="3" maxlength="250"></textarea>
+            <span asp-validation-for="Description" class="field-error"></span>
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-ghost" href="/Categories">Cancel</a>
+            <button type="submit" class="btn btn-primary"><icon name="check" />Save</button>
+        </div>
+    </form>
+</div>

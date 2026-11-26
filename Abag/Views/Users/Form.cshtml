@@ -1,0 +1,93 @@
+@model UserFormViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? "Edit user" : "Add user";
+    ViewData["Nav"] = "users";
+}
+<div class="page narrow">
+    <a class="back" href="/Users"><icon name="chevron-left" />Back to users</a>
+    <div class="page-head">
+        <div>
+            <h1>@(Model.IsEdit ? $"Edit {Model.FullName}" : "Add a user")</h1>
+            <p class="muted">@(Model.IsEdit ? "Changing the role changes what this person can see and do." : "Only administrators can create Technician and Administrator accounts.")</p>
+        </div>
+    </div>
+
+    <form method="post" asp-action="@(Model.IsEdit ? "Edit" : "Create")" novalidate class="card form"
+          data-confirm="@(Model.IsEdit ? "Save changes to this account? If you changed the role, it takes effect within a minute." : null)" data-confirm-ok="Save changes">
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-error" role="alert"></div>
+
+        <div class="field">
+            <label asp-for="FullName"></label>
+            <input asp-for="FullName" maxlength="100" placeholder="e.g. Juan Dela Cruz" />
+            <span asp-validation-for="FullName" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Email"></label>
+            <input asp-for="Email" type="email" placeholder="name@company.com" />
+            <span asp-validation-for="Email" class="field-error"></span>
+        </div>
+
+        <div class="field">
+            <span class="label" id="role-label">Role</span>
+            <div class="role-pick" role="radiogroup" aria-labelledby="role-label">
+                @foreach (var (role, icon, text) in new[] {
+                    (Roles.Employee, "user", "Submits and tracks their own tickets."),
+                    (Roles.Technician, "inbox", "Claims and resolves tickets, writes internal notes."),
+                    (Roles.Administrator, "shield", "Full access: users, categories, all tickets, analytics.") })
+                {
+                    <label class="role-option">
+                        <input type="radio" name="Role" value="@role" checked="@(Model.Role == role)" disabled="@(Model.IsSelf && Model.Role != role)" />
+                        <span class="role-card"><icon name="@icon" /><strong>@role</strong><small>@text</small></span>
+                    </label>
+                }
+            </div>
+            @if (Model.IsSelf) { <span class="hint">You can't change your own role.</span> <input type="hidden" name="Role" value="@Model.Role" /> }
+            <span asp-validation-for="Role" class="field-error"></span>
+        </div>
+
+        <fieldset class="subform" data-show-when-role="@Roles.Technician" hidden="@(Model.Role != Roles.Technician)">
+            <legend><icon name="inbox" />IT personnel details</legend>
+            <p class="hint">Saved in the Technicians table. The specialization helps administrators pick who gets a ticket.</p>
+            <div class="form-row">
+                <div class="field">
+                    <label asp-for="SpecializationId"></label>
+                    <select asp-for="SpecializationId" asp-items="Model.Categories">
+                        <option value="">No specialization</option>
+                    </select>
+                    <span asp-validation-for="SpecializationId" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="ContactNumber"></label>
+                    <input asp-for="ContactNumber" type="tel" maxlength="30" placeholder="e.g. (032) 230-2103 or 0917 123 4567" />
+                    <span asp-validation-for="ContactNumber" class="field-error"></span>
+                </div>
+            </div>
+            <div class="field">
+                <label asp-for="Availability"></label>
+                <select asp-for="Availability">
+                    @foreach (var a in Enum.GetValues<Availability>())
+                    {
+                        <option value="@a" selected="@(Model.Availability == a)">@a.Label()</option>
+                    }
+                </select>
+                <span asp-validation-for="Availability" class="field-error"></span>
+            </div>
+        </fieldset>
+
+        @if (!Model.IsEdit)
+        {
+            <div class="field">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" autocomplete="new-password" aria-describedby="tp-hint" />
+                <span class="hint" id="tp-hint">At least 8 characters with upper-case, lower-case and a number. They'll be asked to change it at first sign-in.</span>
+                <span asp-validation-for="Password" class="field-error"></span>
+            </div>
+        }
+
+        <div class="form-actions">
+            <a class="btn btn-ghost" href="/Users">Cancel</a>
+            <button type="submit" class="btn btn-primary"><icon name="check" />@(Model.IsEdit ? "Save changes" : "Create account")</button>
+        </div>
+    </form>
+</div>

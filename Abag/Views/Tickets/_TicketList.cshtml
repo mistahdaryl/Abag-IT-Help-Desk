@@ -1,0 +1,71 @@
+@model TicketListViewModel
+@if (Model.Items.Count == 0)
+{
+    <div class="card">
+        @if (Model.HasFilters)
+        {
+            <partial name="_Empty" model="@(("search", "No tickets found", "Nothing matches your search or filters. Try clearing some of them."))" />
+            <div class="center"><a class="btn btn-ghost" href="/Tickets?status=all"><icon name="x" />Clear filters</a></div>
+        }
+        else if (Model.IsStaff)
+        {
+            <partial name="_Empty" model="@(("check-circle", "The queue is clear", "There are no open tickets waiting right now."))" />
+        }
+        else
+        {
+            <partial name="_Empty" model="@(("ticket", "No tickets yet", "When something isn't working, submit a ticket and track it here."))" />
+            <div class="center"><a class="btn btn-primary" href="/Tickets/Create"><icon name="plus" />New ticket</a></div>
+        }
+    </div>
+}
+else
+{
+    <ul class="ticket-cards">
+        @foreach (var row in Model.Items)
+        {
+            var t = row.Ticket;
+            <li class="ticket-card @t.Priority.Css()-edge">
+                <div class="tc-main">
+                    <div class="tc-top">
+                        <span class="ticket-no">@Ui.TicketNo(t.Id)</span>
+                        <partial name="_StatusBadge" model="t.Status" />
+                        <partial name="_PriorityBadge" model="t.Priority" />
+                        @if (Model.IsStaff && row.ResponseOverdue)
+                        {
+                            <span class="badge tone-danger" title="Target first response: @TicketRules.TargetText(t.Priority)"><icon name="clock" />Response overdue</span>
+                        }
+                    </div>
+                    <a class="tc-title" href="/Tickets/Details/@t.Id">@t.Title</a>
+                    @if (Model.IsStaff)
+                    {
+                        <p class="tc-meta">
+                            <span><icon name="tag" />@t.Category?.Name</span>
+                            <span><icon name="user" />@t.Requester?.FullName</span>
+                            <span><icon name="clock" />Opened <time datetime="@Ui.Iso(t.CreatedAt)" title="@Ui.Local(t.CreatedAt)">@Ui.Ago(t.CreatedAt)</time></span>
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="tc-plain">@t.Status.Plain()</p>
+                        <p class="tc-meta">
+                            <span><icon name="tag" />@t.Category?.Name</span>
+                            <span><icon name="clock" />Updated <time datetime="@Ui.Iso(t.UpdatedAt)" title="@Ui.Local(t.UpdatedAt)">@Ui.Ago(t.UpdatedAt)</time></span>
+                        </p>
+                    }
+                </div>
+                <div class="tc-side">
+                    @if (t.AssignedTechnician is not null)
+                    {
+                        <span class="person" title="Assigned technician"><span class="avatar sm" aria-hidden="true">@Ui.Initials(t.AssignedTechnician.FullName)</span>@t.AssignedTechnician.FullName</span>
+                    }
+                    else
+                    {
+                        <span class="muted small"><icon name="user-plus" />Unassigned</span>
+                    }
+                    <a class="btn btn-ghost btn-sm" href="/Tickets/Details/@t.Id" aria-label="Open ticket @Ui.TicketNo(t.Id)">Open<icon name="chevron-right" /></a>
+                </div>
+            </li>
+        }
+    </ul>
+    <partial name="_Pager" model="@((Model.Page, Model.TotalPages, Model.TotalCount, "ticket"))" />
+}

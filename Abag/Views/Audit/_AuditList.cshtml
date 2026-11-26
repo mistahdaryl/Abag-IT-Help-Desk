@@ -1,0 +1,29 @@
+@model AuditListViewModel
+@if (Model.Items.Count == 0)
+{
+    <div class="card"><partial name="_Empty" model="@(("shield", "No log entries found", "Try a different search."))" /></div>
+}
+else
+{
+    <div class="card table-card">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">User</th><th scope="col">Details</th><th scope="col">IP</th></tr></thead>
+                <tbody>
+                    @foreach (var a in Model.Items)
+                    {
+                        var danger = a.Action is "LoginFailed" or "AccountLocked" or "LoginBlocked";
+                        <tr>
+                            <td class="nowrap"><time datetime="@Ui.Iso(a.CreatedAt)">@Ui.Local(a.CreatedAt)</time></td>
+                            <td><span class="badge @(danger ? "tone-danger" : "tone-plain")">@if (danger) { <icon name="alert" /> }@a.Action</span></td>
+                            <td>@(a.UserName ?? "—")</td>
+                            <td>@a.Details</td>
+                            <td class="muted small">@a.IpAddress</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <partial name="_Pager" model="@((Model.Page, Model.TotalPages, Model.TotalCount, "entry"))" />
+}

@@ -1,0 +1,81 @@
+@model UserListViewModel
+@if (Model.Items.Count == 0)
+{
+    <div class="card"><partial name="_Empty" model="@(("users", "No users found", "Try a different search or filter."))" /></div>
+}
+else
+{
+    <div class="card table-card">
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="num">Tickets</th>
+                        <th scope="col">Joined</th>
+                        <th scope="col"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Items)
+                    {
+                        var self = u.Id == Model.CurrentUserId;
+                        <tr class="@(u.IsActive ? "" : "is-dim")">
+                            <td>
+                                <span class="person">
+                                    <span class="avatar sm" aria-hidden="true">@Ui.Initials(u.FullName)</span>
+                                    <span><strong>@u.FullName</strong>@(self ? " (you)" : "")<br /><span class="muted small">@u.Email</span></span>
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge role-@u.Role.ToLower()"><icon name="@(u.Role == Roles.Administrator ? "shield" : u.Role == Roles.Technician ? "inbox" : "user")" />@u.Role</span>
+                                @if (u.Role == Roles.Technician)
+                                {
+                                    <br /><span class="muted small">@(u.Specialization ?? "No specialization")@(u.Availability is { } av ? " · " + av.Label() : "")</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.IsActive) { <span class="badge st-resolved"><icon name="check" />Active</span> }
+                                else { <span class="badge st-closed"><icon name="power" />Deactivated</span> }
+                                @if (u.IsLockedOut) { <span class="badge tone-danger"><icon name="lock" />Locked</span> }
+                                @if (u.MustChangePassword) { <span class="badge tone-note"><icon name="key" />Must change password</span> }
+                            </td>
+                            <td class="num">@u.TicketCount</td>
+                            <td>@Ui.LocalDate(u.CreatedAt)</td>
+                            <td class="actions-cell">
+                                <details class="menu menu-right">
+                                    <summary class="btn btn-ghost btn-sm" aria-label="Actions for @u.FullName"><icon name="list" />Actions</summary>
+                                    <div class="menu-pop">
+                                        <a class="menu-item" href="/Users/Edit/@u.Id"><icon name="edit" />Edit details and role</a>
+                                        <form method="post" asp-antiforgery="true" action="/Users/ResetPassword/@u.Id"
+                                              data-confirm="Reset the password for @u.FullName? A temporary password will be shown once, and they must change it at next sign-in." data-confirm-ok="Reset password">
+                                            <button class="menu-item"><icon name="key" />Reset password</button>
+                                        </form>
+                                        @if (!self)
+                                        {
+                                            <form method="post" asp-antiforgery="true" action="/Users/ToggleActive/@u.Id"
+                                                  data-confirm="@(u.IsActive ? $"Deactivate {u.FullName}? They won't be able to sign in, and their open tickets go back to the queue." : $"Reactivate {u.FullName}? They will be able to sign in again.")"
+                                                  data-confirm-ok="@(u.IsActive ? "Deactivate" : "Reactivate")" data-confirm-danger="@(u.IsActive ? "" : null)">
+                                                <button class="menu-item @(u.IsActive ? "danger" : "")"><icon name="power" />@(u.IsActive ? "Deactivate" : "Reactivate")</button>
+                                            </form>
+                                            @if (u.TicketCount == 0)
+                                            {
+                                                <form method="post" asp-antiforgery="true" action="/Users/Delete/@u.Id"
+                                                      data-confirm="Permanently delete @u.FullName's account? This can't be undone." data-confirm-ok="Delete account" data-confirm-danger>
+                                                    <button class="menu-item danger"><icon name="trash" />Delete account</button>
+                                                </form>
+                                            }
+                                        }
+                                    </div>
+                                </details>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <partial name="_Pager" model="@((Model.Page, Model.TotalPages, Model.TotalCount, "user"))" />
+}

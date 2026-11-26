@@ -1,0 +1,31 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Profile";
+    ViewData["Nav"] = "profile";
+}
+<div class="page narrow">
+    <div class="page-head"><div><h1>Your profile</h1><p class="muted">Your account details. Ask an administrator if your name or email needs to change.</p></div></div>
+
+    <section class="card profile-card">
+        <span class="avatar xl" aria-hidden="true">@Ui.Initials(Model.FullName)</span>
+        <div>
+            <h2>@Model.FullName</h2>
+            <p class="muted"><icon name="mail" />@Model.Email</p>
+            <span class="badge role-@Model.Role.ToLower()">@Model.Role</span>
+        </div>
+        <dl class="props compact">
+            <dt>Member since</dt><dd>@Ui.LocalDate(Model.CreatedAt)</dd>
+            <dt>Tickets submitted</dt><dd>@Model.TicketsRequested</dd>
+            @if (Model.Role != Roles.Employee) { <dt>Tickets assigned</dt><dd>@Model.TicketsAssigned</dd> }
+        </dl>
+    </section>
+
+    <h2 class="section-title">Change password</h2>
+    <partial name="_ChangePasswordForm" model="Model.Password" />
+</div>
+
+<div class="page narrow" style="margin-top:20px">
+    <form method="post" asp-antiforgery="true" action="/Account/Logout">
+        <button class="btn btn-ghost"><icon name="logout" />Log out</button>
+    </form>
+</div>

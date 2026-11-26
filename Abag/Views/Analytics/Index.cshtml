@@ -1,0 +1,121 @@
+@model AnalyticsViewModel
+@{
+    ViewData["Title"] = "Analytics";
+    ViewData["Nav"] = "analytics";
+    var maxDay = Math.Max(1, Model.Daily.Count == 0 ? 1 : Model.Daily.Max(d => Math.Max(d.Created, d.Resolved)));
+    var prTotal = Math.Max(1, Model.PriorityMix.Values.Sum());
+    var catMax = Math.Max(1, Model.Categories.Count == 0 ? 1 : Model.Categories.Max(c => c.Count));
+    var weekly = Model.Days > 90;
+}
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Analytics</h1>
+            <p class="muted">How the help desk is performing. All figures come from ticket records.</p>
+        </div>
+        <nav class="tabs" aria-label="Period">
+            @foreach (var d in new[] { 7, 30, 90, 365 })
+            {
+                <a class="tab @(Model.Days == d ? "is-active" : "")" href="/Analytics?days=@d" aria-current="@(Model.Days == d ? "page" : null)">@(d == 365 ? "1 year" : $"{d} days")</a>
+            }
+        </nav>
+    </div>
+
+    <div class="stat-grid five">
+        <div class="card stat"><span class="stat-icon"><icon name="ticket" /></span><span class="stat-value">@Model.Created</span><span class="stat-label">Tickets submitted</span><span class="stat-hint">In this period</span></div>
+        <div class="card stat tone-good"><span class="stat-icon"><icon name="check-circle" /></span><span class="stat-value">@Model.Resolved</span><span class="stat-label">Tickets resolved</span><span class="stat-hint">In this period</span></div>
+        <div class="card stat"><span class="stat-icon"><icon name="inbox" /></span><span class="stat-value">@Model.OpenNow</span><span class="stat-label">Open right now</span><span class="stat-hint">Not resolved yet</span></div>
+        <div class="card stat"><span class="stat-icon"><icon name="clock" /></span><span class="stat-value sm">@Ui.Hours(Model.AvgResolutionHours)</span><span class="stat-label">Average time to resolve</span><span class="stat-hint">Submitted → resolved</span></div>
+        <div class="card stat @(Model.ResponseMetPercent is < 80 ? "tone-danger" : "tone-good")"><span class="stat-icon"><icon name="flag" /></span><span class="stat-value">@(Model.ResponseMetPercent is null ? "—" : Model.ResponseMetPercent + "%")</span><span class="stat-label">Response target met</span><span class="stat-hint">BR-10 first response</span></div>
+    </div>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Ticket volume</h2>
+            <span class="muted small">@(weekly ? "Per week" : "Per day")</span>
+        </div>
+        <div class="legend"><span class="key key-created"></span>Submitted <span class="key key-resolved"></span>Resolved</div>
+        @if (Model.Created == 0 && Model.Resolved == 0)
+        {
+            <partial name="_Empty" model="@(("chart", "No tickets in this period", "Choose a longer period to see more."))" />
+        }
+        else
+        {
+            <div class="bars bars-wide @(Model.Daily.Count > 31 ? "is-dense" : "")" role="img" aria-label="Tickets submitted and resolved @(weekly ? "per week" : "per day")">
+                @foreach (var d in Model.Daily)
+                {
+                    <div class="bar-col" title="@(weekly ? "Week of " : "")@d.Date.ToString("MMM d"): @d.Created submitted, @d.Resolved resolved">
+                        <div class="bar-pair">
+                            <span class="bar bar-created" style="height:@(d.Created * 100 / maxDay)%"></span>
+                            <span class="bar bar-resolved" style="height:@(d.Resolved * 100 / maxDay)%"></span>
+                        </div>
+                        <span class="bar-label">@d.Date.ToString("M/d")</span>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <div class="card-head"><h2>Priority mix</h2><span class="muted small">Tickets submitted</span></div>
+            <ul class="hbars">
+                @foreach (var p in Enum.GetValues<TicketPriority>().OrderByDescending(x => x))
+                {
+                    var n = Model.PriorityMix[p];
+                    <li>
+                        <partial name="_PriorityBadge" model="p" />
+                        <span class="hbar-track"><span class="hbar @p.Css()" style="width:@(n * 100 / prTotal)%"></span></span>
+                        <strong>@n</strong>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><h2>Category breakdown</h2><span class="muted small">Tickets submitted</span></div>
+            @if (Model.Categories.Count == 0)
+            {
+                <partial name="_Empty" model="@(("tag", "No tickets in this period", "Category figures will appear once tickets come in."))" />
+            }
+            else
+            {
+                <ul class="hbars">
+                    @foreach (var c in Model.Categories)
+                    {
+                        <li>
+                            <span class="hbar-name">@c.Name</span>
+                            <span class="hbar-track"><span class="hbar cat-bar" style="width:@(c.Count * 100 / catMax)%"></span></span>
+                            <strong>@c.Count</strong>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card">
+            <div class="card-head"><h2>Resolution time by priority</h2><span class="muted small">Resolved in this period</span></div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th scope="col">Priority</th><th scope="col" class="num">Resolved</th><th scope="col" class="num">Average time</th><th scope="col">Response target</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.ResolutionByPriority)
+                        {
+                            <tr>
+                                <td><partial name="_PriorityBadge" model="r.Priority" /></td>
+                                <td class="num">@r.Count</td>
+                                <td class="num">@Ui.Hours(r.AvgHours)</td>
+                                <td class="muted small">@TicketRules.TargetText(r.Priority)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><h2>Technician workload</h2><span class="muted small">Open now · resolved in period</span></div>
+            <partial name="_Workload" model="Model.Workload" />
+        </section>
+    </div>
+</div>

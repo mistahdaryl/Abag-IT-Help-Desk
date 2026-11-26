@@ -1,0 +1,37 @@
+@model List<WorkloadRow>
+@{
+    var max = Math.Max(1, Model.Count == 0 ? 1 : Model.Max(w => w.Open));
+}
+@if (Model.Count == 0)
+{
+    <partial name="_Empty" model="@(("users", "No technicians yet", "Add a technician from the Users page."))" />
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr><th scope="col">Technician</th><th scope="col">Open tickets</th><th scope="col" class="num">High / Critical</th><th scope="col" class="num">Resolved (period)</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var w in Model)
+                {
+                    <tr>
+                        <td>
+                            <span class="person"><span class="avatar sm" aria-hidden="true">@Ui.Initials(w.Name)</span>@w.Name</span>
+                            @if (!w.IsActive) { <span class="badge st-closed"><icon name="power" />Deactivated</span> }
+                        </td>
+                        <td>
+                            <span class="load">
+                                <span class="hbar-track"><span class="hbar load-bar" style="width:@(w.Open * 100 / max)%"></span></span>
+                                <strong>@w.Open</strong>
+                            </span>
+                        </td>
+                        <td class="num">@w.Urgent</td>
+                        <td class="num">@w.ResolvedRecently</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

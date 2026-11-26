@@ -1,0 +1,41 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Log in";
+}
+<div class="auth">
+    <partial name="_AuthShell" />
+    <section class="auth-card">
+        <h1>Log in</h1>
+        <p class="muted">Use your work email and password.</p>
+
+        <form method="post" asp-action="Login" novalidate class="form">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-error" role="alert"></div>
+
+            <div class="field">
+                <label asp-for="Email">Email</label>
+                <input asp-for="Email" type="email" autocomplete="username" placeholder="you@company.com" autofocus />
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Password">Password</label>
+                <input asp-for="Password" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="field-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Log in</button>
+        </form>
+
+        <p class="auth-switch">New here? <a asp-action="Register">Create an account</a> · <a href="/Home/About">About &amp; Contact</a></p>
+
+        <details class="demo">
+            <summary>Demo accounts</summary>
+            <table class="demo-table">
+                <tr><th>Administrator</th><td><code>admin@abag.local</code></td><td><code>Admin@123</code></td></tr>
+                <tr><th>Technician</th><td><code>maria.santos@abag.local</code></td><td><code>Tech@1234</code></td></tr>
+                <tr><th>Technician</th><td><code>jose.reyes@abag.local</code></td><td><code>Tech@1234</code></td></tr>
+                <tr><th>Employee</th><td><code>ana.cruz@abag.local</code></td><td><code>Employee@123</code></td></tr>
+            </table>
+            <p class="muted small">Forgot your password? Ask an administrator to reset it.</p>
+        </details>
+    </section>
+</div>

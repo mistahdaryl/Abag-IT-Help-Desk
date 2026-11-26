@@ -1,0 +1,106 @@
+@model AboutViewModel
+@{
+    ViewData["Title"] = "About & Contact";
+    ViewData["Nav"] = "about";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var team = new[] { "Cristamuel Alquizola", "Christian Angobong", "Bernard Credo", "Daryl Pastidio", "Melliza Roa" };
+}
+<div class="@(signedIn ? "page" : "about")">
+    @if (!signedIn)
+    {
+        <div class="about-top">
+            <a class="auth-brand dark" href="/Account/Login"><span class="logo">A</span> Abag</a>
+            <a class="btn btn-primary" href="/Account/Login"><icon name="user" />Log in</a>
+        </div>
+    }
+
+    <section class="about-hero">
+        <div>
+            <p class="eyebrow">About the application</p>
+            <h1>Abag: IT Help Desk and Support Ticketing System</h1>
+            <p>Abag gives employees one place to report technical problems, gives technicians a clear queue of work, and gives administrators the tools to manage people, categories and service performance.</p>
+        </div>
+        <div class="about-stats">
+            <div><strong>@Model.TicketCount</strong>tickets logged</div>
+            <div><strong>@Model.ResolvedCount</strong>resolved or closed</div>
+            <div><strong>@Model.TechnicianCount</strong>IT personnel</div>
+            <div><strong>@Model.CategoryCount</strong>issue categories</div>
+        </div>
+    </section>
+
+    <section>
+        <h2 class="section-title">What it does</h2>
+        <div class="feature-grid" style="margin-top:12px">
+            <div class="card feature"><span class="stat-icon"><icon name="users" /></span><h3>User management</h3><p>Administrators add, edit, deactivate and assign roles to employees, technicians and administrators.</p></div>
+            <div class="card feature"><span class="stat-icon"><icon name="ticket" /></span><h3>Ticket management</h3><p>Employees submit tickets with a category and priority, and follow every update on the Flow Rail.</p></div>
+            <div class="card feature"><span class="stat-icon"><icon name="user-plus" /></span><h3>Technician assignment</h3><p>Technicians claim tickets from the queue; administrators assign and reassign them, guided by specialization.</p></div>
+            <div class="card feature"><span class="stat-icon"><icon name="flow" /></span><h3>Ticket tracking</h3><p>Open, In Progress, Waiting on User, Resolved and Closed, with every change recorded on a timeline.</p></div>
+            <div class="card feature"><span class="stat-icon"><icon name="check-circle" /></span><h3>Resolution records</h3><p>Troubleshooting notes, replies and a required resolution summary are kept with each ticket.</p></div>
+            <div class="card feature"><span class="stat-icon"><icon name="chart" /></span><h3>Analytics</h3><p>Ticket volume, priority mix, resolution time, response targets and technician workload.</p></div>
+        </div>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2 class="card-title">Built with</h2>
+            <div class="stack">
+                <span class="badge tone-plain">ASP.NET Core MVC (.NET 10)</span>
+                <span class="badge tone-plain">C# and Razor views</span>
+                <span class="badge tone-plain">Entity Framework Core</span>
+                <span class="badge tone-plain">ASP.NET Core Identity</span>
+                <span class="badge tone-plain">MySQL (planned)</span>
+                <span class="badge tone-plain">HTML5, CSS, JavaScript (Fetch/AJAX)</span>
+            </div>
+            <p class="muted small" style="margin-top:12px">Models, views and controllers are kept separate following the MVC pattern.</p>
+        </section>
+        <section class="card">
+            <h2 class="card-title">The team</h2>
+            <ul class="team">
+                @foreach (var name in team)
+                {
+                    <li><span class="avatar" aria-hidden="true">@Ui.Initials(name)</span><strong>@name</strong></li>
+                }
+            </ul>
+            <p class="muted small" style="margin-top:12px">University of Cebu · Banilad</p>
+        </section>
+    </div>
+
+    <section class="contact-grid" id="contact">
+        <div class="card">
+            <h2 class="card-title">Contact us</h2>
+            <p class="muted">Questions about the system, account access, or suggestions? Send the team a message.</p>
+            <ul class="contact-points">
+                <li><icon name="ticket" /><span><strong>Have a technical problem?</strong><br />@if (signedIn) { <a href="/Tickets/Create">Submit a ticket</a> } else { <a href="/Account/Login">Log in</a> <text>and submit a ticket</text> } so IT can track it.</span></li>
+                <li><icon name="key" /><span><strong>Forgot your password?</strong><br />An administrator can reset it for you.</span></li>
+                <li><icon name="info" /><span><strong>Everything else</strong><br />Use this form. Administrators read every message.</span></li>
+            </ul>
+        </div>
+        <form method="post" asp-action="Contact" novalidate class="card form" data-once>
+            <div class="form-row">
+                <div class="field">
+                    <label asp-for="Form.Name">Your name</label>
+                    <input asp-for="Form.Name" maxlength="100" autocomplete="name" />
+                    <span asp-validation-for="Form.Name" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Form.Email">Email</label>
+                    <input asp-for="Form.Email" type="email" autocomplete="email" />
+                    <span asp-validation-for="Form.Email" class="field-error"></span>
+                </div>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Subject">Subject</label>
+                <input asp-for="Form.Subject" maxlength="150" />
+                <span asp-validation-for="Form.Subject" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Form.Message">Message</label>
+                <textarea asp-for="Form.Message" rows="5" maxlength="2000"></textarea>
+                <span asp-validation-for="Form.Message" class="field-error"></span>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><icon name="send" />Send message</button>
+            </div>
+        </form>
+    </section>
+</div>

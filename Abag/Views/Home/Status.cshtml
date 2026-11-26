@@ -1,0 +1,17 @@
+@{
+    var code = ViewData["Code"] as int? ?? 500;
+    var (title, text, icon) = code switch
+    {
+        404 => ("Page not found", "The page or ticket you're looking for doesn't exist or was removed.", "search"),
+        403 => ("Access denied", "You don't have permission to open this page.", "lock"),
+        _ => ("Something went wrong", "Please go back and try again.", "alert")
+    };
+    ViewData["Title"] = title;
+}
+<div class="center-card">
+    <span class="empty-icon"><icon name="@icon" /></span>
+    <p class="eyebrow">Error @code</p>
+    <h1>@title</h1>
+    <p class="muted">@text</p>
+    <a class="btn btn-primary" href="/"><icon name="home" />Go to Home</a>
+</div>

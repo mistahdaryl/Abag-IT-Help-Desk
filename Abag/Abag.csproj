@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Abag</RootNamespace>
+    <UserSecretsId>abag-helpdesk-7f3c2a</UserSecretsId>
+  </PropertyGroup>
+
+  <!--
+    EF Core 9.x is used on purpose: the Pomelo MySQL provider (added later for the
+    database phase) only supports EF Core 9, and EF Core 9 runs fine on .NET 10.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="9.0.10" />
+  </ItemGroup>
+
+</Project>

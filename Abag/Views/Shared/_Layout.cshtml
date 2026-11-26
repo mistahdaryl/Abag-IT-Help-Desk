@@ -1,0 +1,133 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject NotificationService Notifications
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var me = signedIn ? Actor.From(User) : null;
+    var nav = ViewData["Nav"] as string ?? "";
+    var unread = me is not null && !string.IsNullOrEmpty(me.Id) ? await Notifications.UnreadCountAsync(me.Id) : 0;
+    var mustChange = User.HasClaim(AbagClaims.MustChangePassword, "true");
+
+    var items = new List<(string Key, string Label, string Icon, string Url)> { ("home", "Home", "home", "/") };
+    if (me is not null && !mustChange)
+    {
+        if (me.IsAdmin)
+        {
+            items.Add(("tickets", "All tickets", "list", "/Tickets"));
+            items.Add(("new", "New ticket", "plus", "/Tickets/Create"));
+            items.Add(("users", "Users", "users", "/Users"));
+            items.Add(("categories", "Categories", "tag", "/Categories"));
+            items.Add(("analytics", "Analytics", "chart", "/Analytics"));
+            items.Add(("messages", "Messages", "mail", "/Messages"));
+            items.Add(("audit", "Audit log", "shield", "/Audit"));
+        }
+        else if (me.IsTechnician)
+        {
+            items.Add(("tickets", "My queue", "inbox", "/Tickets"));
+            items.Add(("new", "New ticket", "plus", "/Tickets/Create"));
+        }
+        else
+        {
+            items.Add(("new", "New ticket", "plus", "/Tickets/Create"));
+            items.Add(("tickets", "My tickets", "ticket", "/Tickets"));
+        }
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is string t ? t + " · " : "")Abag Help Desk</title>
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="@(signedIn ? "app" : "guest")">
+    <partial name="_Icons" />
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    @if (signedIn && me is not null)
+    {
+        <nav class="rail" aria-label="Main menu">
+            <a class="rail-brand" href="/" aria-label="Abag home">
+                <span class="logo" aria-hidden="true">A</span>
+                <span class="rail-label brand-text">Abag<small>IT Help Desk</small></span>
+            </a>
+            <ul class="rail-list">
+                @foreach (var i in items)
+                {
+                    <li>
+                        <a class="rail-item @(nav == i.Key ? "is-active" : "")" href="@i.Url" aria-current="@(nav == i.Key ? "page" : null)">
+                            <icon name="@i.Icon" /><span class="rail-label">@i.Label</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+            <ul class="rail-list rail-bottom">
+                <li>
+                    <a class="rail-item @(nav == "notifications" ? "is-active" : "")" href="/Notifications">
+                        <icon name="bell" /><span class="rail-label">Notifications</span>
+                        @if (unread > 0) { <span class="rail-dot" aria-label="@unread unread"></span> }
+                    </a>
+                </li>
+                <li>
+                    <a class="rail-item @(nav == "about" ? "is-active" : "")" href="/Home/About">
+                        <icon name="info" /><span class="rail-label">About &amp; Contact</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="rail-item @(nav == "profile" ? "is-active" : "")" href="/Profile">
+                        <icon name="user" /><span class="rail-label">Profile</span>
+                    </a>
+                </li>
+                <li>
+                    <form method="post" asp-antiforgery="true" action="/Account/Logout">
+                        <button type="submit" class="rail-item"><icon name="logout" /><span class="rail-label">Log out</span></button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+
+        <header class="topbar">
+            <div class="topbar-title">@ViewData["Title"]</div>
+            <div class="topbar-actions">
+                <a class="bell" href="/Notifications" data-live="bell" aria-label="Notifications@(unread > 0 ? $", {unread} unread" : "")">
+                    <icon name="bell" />
+                    @if (unread > 0) { <span class="bell-count">@(unread > 99 ? "99+" : unread.ToString())</span> }
+                </a>
+                <a class="me-chip" href="/Profile">
+                    <span class="avatar" aria-hidden="true">@Ui.Initials(me.Name)</span>
+                    <span class="me-text"><strong>@me.Name</strong><small>@me.Role</small></span>
+                </a>
+            </div>
+        </header>
+    }
+
+    <main id="main" class="@(signedIn ? "main" : "guest-main")" tabindex="-1">
+        @RenderBody()
+    </main>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    @if (TempData["Toast"] is string toast)
+    {
+        <div hidden data-toast="@toast" data-toast-type="@(TempData["ToastType"] as string ?? "success")"></div>
+    }
+
+    <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+        <form method="dialog">
+            <div class="dialog-head">
+                <span class="dialog-icon"><icon name="alert" /></span>
+                <h2 id="confirm-title">Are you sure?</h2>
+            </div>
+            <p class="dialog-text" id="confirm-text"></p>
+            <div class="dialog-actions">
+                <button class="btn btn-ghost" value="cancel">Cancel</button>
+                <button class="btn btn-primary" value="ok" id="confirm-ok">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

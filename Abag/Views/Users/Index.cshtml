@@ -1,0 +1,56 @@
+@model UserListViewModel
+@{
+    ViewData["Title"] = "Users";
+    ViewData["Nav"] = "users";
+}
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Users and technicians</h1>
+            <p class="muted">Add accounts, set roles, reset passwords and deactivate people who have left.</p>
+        </div>
+        <a class="btn btn-primary" href="/Users/Create"><icon name="user-plus" />Add user</a>
+    </div>
+
+    @if (TempData["TempPassword"] is string temp)
+    {
+        <div class="alert alert-warning temp-pw" role="alert">
+            <icon name="key" />
+            <div>
+                <strong>Temporary password for @TempData["TempPasswordFor"]:</strong>
+                <code class="big-code">@temp</code>
+                <p class="small">Give it to them in person or by phone. It is shown only once, and they must change it when they sign in.</p>
+            </div>
+        </div>
+    }
+
+    <form class="filters card" method="get" action="/Users" data-filter="#user-list" role="search" aria-label="Filter users">
+        <div class="field search-field">
+            <label for="uq" class="sr-only">Search users</label>
+            <icon name="search" />
+            <input type="search" id="uq" name="q" value="@Model.Q" placeholder="Search by name or email" autocomplete="off" />
+        </div>
+        <div class="field">
+            <label for="role">Role</label>
+            <select id="role" name="role">
+                <option value="">All roles</option>
+                @foreach (var r in Roles.All)
+                {
+                    <option value="@r" selected="@(Model.Role == r)">@r</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="ustatus">Status</label>
+            <select id="ustatus" name="status">
+                <option value="">Active and deactivated</option>
+                <option value="active" selected="@(Model.Status == "active")">Active</option>
+                <option value="inactive" selected="@(Model.Status == "inactive")">Deactivated</option>
+            </select>
+        </div>
+    </form>
+
+    <div id="user-list" class="list-region" aria-live="polite">
+        <partial name="_UserList" model="Model" />
+    </div>
+</div>

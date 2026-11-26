@@ -1,0 +1,84 @@
+@model CategoryListViewModel
+@{
+    ViewData["Title"] = "Categories";
+    ViewData["Nav"] = "categories";
+}
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Categories</h1>
+            <p class="muted">Categories help employees describe their problem and route it to the right person.</p>
+        </div>
+    </div>
+
+    <div class="split">
+        <section class="card table-card">
+            @if (Model.Items.Count == 0)
+            {
+                <partial name="_Empty" model="@(("tag", "No categories yet", "Add the first category with the form."))" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr><th scope="col">Category</th><th scope="col">Status</th><th scope="col" class="num">Open</th><th scope="col" class="num">All tickets</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Items)
+                            {
+                                var c = row.Category;
+                                <tr class="@(c.IsActive ? "" : "is-dim")">
+                                    <td><strong>@c.Name</strong>@if (!string.IsNullOrEmpty(c.Description)) { <br /><span class="muted small">@c.Description</span> }</td>
+                                    <td>
+                                        @if (c.IsActive) { <span class="badge st-resolved"><icon name="check" />Active</span> }
+                                        else { <span class="badge st-closed"><icon name="power" />Deactivated</span> }
+                                    </td>
+                                    <td class="num">@row.OpenCount</td>
+                                    <td class="num">@row.TicketCount</td>
+                                    <td class="actions-cell">
+                                        <details class="menu menu-right">
+                                            <summary class="btn btn-ghost btn-sm" aria-label="Actions for @c.Name"><icon name="list" />Actions</summary>
+                                            <div class="menu-pop">
+                                                <a class="menu-item" href="/Categories/Edit/@c.Id"><icon name="edit" />Rename or edit</a>
+                                                <form method="post" asp-antiforgery="true" action="/Categories/ToggleActive/@c.Id"
+                                                      data-confirm="@(c.IsActive ? $"Deactivate \"{c.Name}\"? It will no longer appear on the New ticket form. Existing tickets keep it." : $"Reactivate \"{c.Name}\"?")"
+                                                      data-confirm-ok="@(c.IsActive ? "Deactivate" : "Reactivate")">
+                                                    <button class="menu-item"><icon name="power" />@(c.IsActive ? "Deactivate" : "Reactivate")</button>
+                                                </form>
+                                                @if (row.TicketCount == 0)
+                                                {
+                                                    <form method="post" asp-antiforgery="true" action="/Categories/Delete/@c.Id"
+                                                          data-confirm="Delete the category &quot;@c.Name&quot;? This can't be undone." data-confirm-ok="Delete" data-confirm-danger>
+                                                        <button class="menu-item danger"><icon name="trash" />Delete</button>
+                                                    </form>
+                                                }
+                                            </div>
+                                        </details>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Add a category</h2>
+            <form method="post" asp-action="Create" novalidate class="form">
+                <div class="field">
+                    <label asp-for="Form.Name">Name</label>
+                    <input asp-for="Form.Name" maxlength="50" placeholder="e.g. Phones" />
+                    <span asp-validation-for="Form.Name" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Form.Description">Description <span class="muted">(optional)</span></label>
+                    <textarea asp-for="Form.Description" rows="3" maxlength="250" placeholder="What kind of problems belong here?"></textarea>
+                    <span asp-validation-for="Form.Description" class="field-error"></span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block"><icon name="plus" />Add category</button>
+            </form>
+        </section>
+    </div>
+</div>

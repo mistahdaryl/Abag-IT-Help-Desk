@@ -1,0 +1,100 @@
+@model TicketListViewModel
+@{
+    var title = Model.Mode switch { "admin" => "All tickets", "technician" => "My queue", _ => "My tickets" };
+    ViewData["Title"] = title;
+    ViewData["Nav"] = "tickets";
+    var f = Model.Filter;
+}
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>@title</h1>
+            <p class="muted">
+                @switch (Model.Mode)
+                {
+                    case "admin": <text>Every ticket in the help desk. Use the actions menu on a ticket to assign or reassign it.</text> break;
+                    case "technician": <text>Tickets assigned to you and the unassigned queue. Urgent tickets come first.</text> break;
+                    default: <text>Everything you've reported to IT and where it stands.</text> break;
+                }
+            </p>
+        </div>
+        <a class="btn btn-primary" href="/Tickets/Create"><icon name="plus" />New ticket</a>
+    </div>
+
+    @if (Model.Mode == "technician")
+    {
+        <div class="chips-row">
+            <a class="chip" href="/Tickets?tech=me&status=active"><icon name="inbox" />Assigned to me <strong>@Model.AssignedToMe</strong></a>
+            <a class="chip" href="/Tickets?tech=none&status=active"><icon name="user-plus" />Unassigned <strong>@Model.Unassigned</strong></a>
+            <a class="chip chip-danger" href="/Tickets?status=active&sort=priority"><icon name="flame" />High or Critical <strong>@Model.Urgent</strong></a>
+        </div>
+    }
+
+    <form class="filters card" method="get" action="/Tickets" data-filter="#ticket-list" role="search" aria-label="Filter tickets">
+        <div class="field search-field">
+            <label for="q" class="sr-only">Search tickets</label>
+            <icon name="search" />
+            <input type="search" id="q" name="q" value="@f.Q" placeholder="Search by ticket number, subject or description" autocomplete="off" />
+        </div>
+        <div class="field">
+            <label for="status">Status</label>
+            <select id="status" name="status">
+                <option value="active" selected="@(f.Status == "active")">Not resolved yet</option>
+                <option value="all" selected="@(f.Status == "all")">All statuses</option>
+                @foreach (var s in TicketRules.FlowOrder)
+                {
+                    <option value="@s" selected="@(f.Status == s.ToString())">@s.Label()</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="priority">Priority</label>
+            <select id="priority" name="priority">
+                <option value="">Any priority</option>
+                @foreach (var p in Enum.GetValues<TicketPriority>().OrderByDescending(x => x))
+                {
+                    <option value="@p" selected="@(f.Priority == p)">@p</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="categoryId">Category</label>
+            <select id="categoryId" name="categoryId">
+                <option value="">Any category</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.Id" selected="@(f.CategoryId == c.Id)">@c.Name@(c.IsActive ? "" : " (inactive)")</option>
+                }
+            </select>
+        </div>
+        @if (Model.IsStaff)
+        {
+            <div class="field">
+                <label for="tech">Technician</label>
+                <select id="tech" name="tech">
+                    <option value="">Anyone</option>
+                    @if (Model.Mode == "technician") { <option value="me" selected="@(f.Tech == "me")">Assigned to me</option> }
+                    <option value="none" selected="@(f.Tech == "none")">Unassigned</option>
+                    @foreach (var t in Model.Technicians)
+                    {
+                        <option value="@t.Id" selected="@(f.Tech == t.Id)">@t.FullName@(t.IsActive ? "" : " (inactive)")</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="field">
+            <label for="sort">Sort by</label>
+            <select id="sort" name="sort">
+                <option value="priority" selected="@(f.Sort == "priority")">Most urgent first</option>
+                <option value="updated" selected="@(f.Sort == "updated")">Recently updated</option>
+                <option value="newest" selected="@(f.Sort == "newest")">Newest first</option>
+                <option value="oldest" selected="@(f.Sort == "oldest")">Oldest first</option>
+            </select>
+        </div>
+        <noscript><button class="btn btn-ghost" type="submit">Apply</button></noscript>
+    </form>
+
+    <div id="ticket-list" class="list-region" aria-live="polite">
+        <partial name="_TicketList" model="Model" />
+    </div>
+</div>
