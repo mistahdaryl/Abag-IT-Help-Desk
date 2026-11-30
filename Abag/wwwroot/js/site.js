@@ -319,4 +319,24 @@
         });
     }
     initCounters(document);
+
+    // ---------- Light / dark switch (remembered in this browser) ----------
+    const root = document.documentElement;
+    function syncThemeButton() {
+        const dark = root.dataset.theme === "dark";
+        document.querySelectorAll("[data-theme-toggle]").forEach(b => {
+            const label = dark ? "Switch to light mode" : "Switch to dark mode";
+            b.setAttribute("aria-pressed", String(dark));
+            b.setAttribute("aria-label", label);
+            b.title = label;
+        });
+    }
+    document.addEventListener("click", e => {
+        if (!e.target.closest("[data-theme-toggle]")) return;
+        const dark = root.dataset.theme !== "dark";
+        if (dark) root.dataset.theme = "dark"; else delete root.dataset.theme;
+        try { localStorage.setItem("abag-theme", dark ? "dark" : "light"); } catch { /* private mode: still switches for this page */ }
+        syncThemeButton();
+    });
+    syncThemeButton();
 })();

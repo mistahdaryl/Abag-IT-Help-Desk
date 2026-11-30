@@ -160,6 +160,20 @@ if (args.Contains("--screenshots"))
     await Snap("09-users");
     await page.GotoAsync($"{baseUrl}/Home/About");
     await Snap("10-about");
+    // Nov 2026 UI update: role-specific Home pages, light and dark
+    await Login(Maria, TechPw);
+    await page.Locator(".state-box").First.WaitForAsync();
+    await Snap("11-technician-home-light");
+    await page.ClickAsync("[data-theme-toggle]");
+    await Snap("12-technician-home-dark");
+    await page.GotoAsync($"{baseUrl}/Tickets/Details/2");
+    await Snap("13-technician-ticket-dark");
+    await page.ClickAsync("[data-theme-toggle]");
+    await Login(Ana, AnaPw);
+    await page.Locator(".state-box").First.WaitForAsync();
+    await Snap("14-employee-home");
+    await page.GotoAsync($"{baseUrl}/Tickets?status=all");
+    await Snap("15-employee-my-tickets");
     await shot.CloseAsync();
     return 0;
 }
@@ -968,6 +982,124 @@ await Test("TC60", "Users", "Deleting a technician removes their IT personnel re
     var after = await PersonnelCount();
     Check(during == before + 1 && after == before, $"before={before}, during={during}, after={after}");
     return $"{before} → {during} → {after}";
+});
+
+// ---------------------------------------------------------------------------
+// 9. UI update (Nov 2026): role-specific Home pages and light/dark mode
+// ---------------------------------------------------------------------------
+
+async Task<string> OverviewText()
+{
+    await page.Locator(".stat").First.WaitForAsync();
+    await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+    return await page.Locator("main").InnerTextAsync();
+}
+
+await Test("TC61", "Dashboard", "Technician Home shows only what a technician needs",
+    "No 'Ticket activity' chart or 'Priority of open tickets'; Resolution progress shows Open, Resolved, Closed", async () =>
+{
+    await Login(Maria, TechPw);
+    var text = await OverviewText();
+    Check(!text.Contains("Ticket activity"), "Ticket activity chart still shown");
+    Check(!text.Contains("Priority of open tickets"), "Priority card still shown");
+    var names = (await page.Locator(".state-name").AllInnerTextsAsync()).Select(x => x.Trim()).ToList();
+    Check(string.Join(",", names) == "Open,Resolved,Closed", "states: " + string.Join(",", names));
+    var nums = (await page.Locator(".state-num").AllInnerTextsAsync()).Select(int.Parse).ToList();
+    var assigned = int.Parse((await page.Locator(".stat .stat-value").First.InnerTextAsync()).Trim());
+    Check(nums[0] == assigned, $"Open box {nums[0]} but 'Assigned to me' {assigned}");
+    return $"Open {nums[0]} · Resolved {nums[1]} · Closed {nums[2]}";
+});
+
+await Test("TC62", "Dashboard", "Employee Home hides IT-only figures",
+    "Cards are Open, Needs your reply, Resolved, Closed; no chart, no priority breakdown, no 'Claim'", async () =>
+{
+    await Login(Ana, AnaPw);
+    var text = await OverviewText();
+    var labels = (await page.Locator(".stat .stat-label").AllInnerTextsAsync()).Select(x => x.Trim()).ToList();
+    Check(string.Join(",", labels) == "Open,Needs your reply,Resolved,Closed", "cards: " + string.Join(",", labels));
+    Check(!text.Contains("Ticket activity") && !text.Contains("Priority of open tickets"), "IT-only card shown");
+    Check(!text.ToLowerInvariant().Contains("claim") && !text.Contains("Unassigned"), "IT wording shown to employee");
+    var open = int.Parse((await page.Locator(".stat .stat-value").First.InnerTextAsync()).Trim());
+    var box = int.Parse((await page.Locator(".state-num").First.InnerTextAsync()).Trim());
+    Check(open == box, $"Open card {open} vs Open box {box}");
+    return string.Join(", ", labels);
+});
+
+await Test("TC63", "Tickets", "Employee sees 'Waiting for IT', never 'Unassigned'",
+    "A new ticket nobody has taken shows 'Waiting for IT' in My tickets and on the ticket", async () =>
+{
+    var title = $"UI waiting check {stamp}";
+    await page.GotoAsync($"{baseUrl}/Tickets/Create");
+    await page.FillAsync("#Title", title);
+    await page.FillAsync("#Description", "Keyboard keys stick on my desk computer.");
+    await page.SelectOptionAsync("#CategoryId", new SelectOptionValue { Index = 1 });
+    await page.Locator("input[name=Priority][value='Low']").CheckAsync(new() { Force = true });
+    await page.ClickAsync("button:has-text('Submit ticket')");
+    await page.WaitForURLAsync(new Regex(@"/Tickets/Details/\d+"));
+    var side = await page.Locator(".props").InnerTextAsync();
+    Check(side.Contains("Waiting for IT to pick it up"), "details: " + side.Replace("\n", " "));
+    await page.GotoAsync($"{baseUrl}/Tickets?status=all");
+    var list = await page.Locator("#ticket-list").InnerTextAsync();
+    Check(!list.Contains("Unassigned"), "'Unassigned' shown to employee");
+    var card = page.Locator(".ticket-card", new() { HasText = title });
+    await Expect(card.Locator(".waiting-pill")).ToHaveTextAsync("Waiting for IT");
+    Check(await page.Locator("#tech").CountAsync() == 0, "technician filter shown to employee");
+    return "Waiting for IT shown; no Unassigned, no technician filter";
+});
+
+await Test("TC64", "Dashboard", "Administrator Home keeps the full dashboard",
+    "Admin still sees Ticket activity, Priority of open tickets and Technician workload", async () =>
+{
+    await Login(Admin, AdminPw);
+    var text = await OverviewText();
+    Check(text.Contains("Ticket activity") && text.Contains("Priority of open tickets") && text.Contains("Technician workload"), "admin dashboard incomplete");
+    return "All admin sections present";
+});
+
+await Test("TC65", "Theme", "Switch to dark mode and back",
+    "One button switches to dark, the choice survives a reload, clicking again returns to light", async () =>
+{
+    await page.GotoAsync($"{baseUrl}/");
+    var light = await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor");
+    await page.ClickAsync("[data-theme-toggle]");
+    var theme = await page.EvaluateAsync<string?>("document.documentElement.dataset.theme ?? null");
+    var dark = await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor");
+    var label = await page.GetAttributeAsync("[data-theme-toggle]", "aria-label");
+    Check(theme == "dark" && dark != light, $"theme={theme}, bg {light} -> {dark}");
+    Check(label == "Switch to light mode", "label: " + label);
+    await page.ReloadAsync();
+    var after = await page.EvaluateAsync<string?>("document.documentElement.dataset.theme ?? null");
+    Check(after == "dark", "dark mode not remembered after reload");
+    await page.ClickAsync("[data-theme-toggle]");
+    var back = await page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor");
+    Check(back == light, $"back to {back}, expected {light}");
+    return $"{light} -> {dark} -> {back}";
+});
+
+await Test("TC66", "Theme", "Dark mode on a phone screen",
+    "In dark mode every main page fits a 375px screen and text stays readable", async () =>
+{
+    var phone = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true, ViewportSize = new() { Width = 375, Height = 812 } });
+    var p = await phone.NewPageAsync();
+    await p.GotoAsync($"{baseUrl}/Account/Login");
+    await p.EvaluateAsync("localStorage.setItem('abag-theme','dark')");
+    await p.FillAsync("#Email", Maria);
+    await p.FillAsync("#Password", TechPw);
+    await p.ClickAsync("button:has-text('Log in')");
+    await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
+    var problems = new List<string>();
+    foreach (var path in new[] { "/", "/Tickets", "/Tickets/Details/2", "/Notifications", "/Profile" })
+    {
+        await p.GotoAsync(baseUrl + path);
+        await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        var wide = await p.EvaluateAsync<int>("document.documentElement.scrollWidth");
+        var theme = await p.EvaluateAsync<string?>("document.documentElement.dataset.theme ?? null");
+        if (wide > 375) problems.Add($"{path} is {wide}px wide");
+        if (theme != "dark") problems.Add($"{path} not dark");
+    }
+    await phone.CloseAsync();
+    Check(problems.Count == 0, string.Join("; ", problems));
+    return "5 pages fit 375px in dark mode";
 });
 
 // ---------------------------------------------------------------------------

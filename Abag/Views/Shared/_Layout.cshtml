@@ -40,6 +40,8 @@
     <title>@(ViewData["Title"] is string t ? t + " · " : "")Abag Help Desk</title>
     <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    @* Apply the saved light/dark choice before the page paints, so it never flashes white. *@
+    <script>try { if (localStorage.getItem("abag-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) { }</script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="@(signedIn ? "app" : "guest")">
@@ -91,6 +93,9 @@
         <header class="topbar">
             <div class="topbar-title">@ViewData["Title"]</div>
             <div class="topbar-actions">
+                <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+                    <icon name="moon" class="i-moon" /><icon name="sun" class="i-sun" />
+                </button>
                 <a class="bell" href="/Notifications" data-live="bell" aria-label="Notifications@(unread > 0 ? $", {unread} unread" : "")">
                     <icon name="bell" />
                     @if (unread > 0) { <span class="bell-count">@(unread > 99 ? "99+" : unread.ToString())</span> }

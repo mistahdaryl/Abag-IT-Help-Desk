@@ -699,3 +699,107 @@ button.flow-btn { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* =========================================================================
+   Bolder look (Nov 2026 UI update)
+   Gradient primary actions, a highlighted first stat card, bigger numbers.
+   ========================================================================= */
+
+:root { --grad: linear-gradient(135deg, #2b48e0 0%, #5b3bf0 100%); --radius: 16px; }
+.logo { background: var(--grad); }
+.btn-primary { background: var(--grad); box-shadow: 0 6px 16px rgba(43, 72, 224, .28); }
+.btn-primary:hover { background: var(--grad); filter: brightness(1.08); }
+.hero h1 { font-size: 2.1rem; font-weight: 800; letter-spacing: -.02em; }
+.stat-value { font-size: 2.2rem; font-weight: 800; }
+.stat-grid > .stat:first-child { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 12px 28px rgba(43, 72, 224, .32); }
+.stat-grid > .stat:first-child .stat-icon { background: rgba(255, 255, 255, .18); color: #fff; }
+.stat-grid > .stat:first-child .stat-hint { color: #dde3ff; }
+.stat-grid > .stat:first-child:hover { filter: brightness(1.06); }
+
+/* Technician and employee Home: Open / Resolved / Closed */
+.progress-card { margin-bottom: 20px; }
+.progress-wide { display: flex; align-items: center; gap: 28px; }
+.progress-wide .ring { width: 160px; height: 160px; }
+.progress-wide .ring span { width: 122px; height: 122px; }
+.state-boxes { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.state-box { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: inherit; text-decoration: none; }
+.state-box:hover { border-color: var(--primary); }
+.state-num { font-size: 2.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.state-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.state-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.state-open .state-dot { background: #3b5bff; }
+.state-resolved .state-dot { background: #22b07d; }
+.state-closed .state-dot { background: #8a93b0; }
+.state-hint { font-size: .84rem; color: var(--muted); }
+.feed-wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 24px; }
+.waiting-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: .84rem; }
+
+@media (max-width: 860px) {
+    .progress-wide { flex-direction: column; align-items: stretch; }
+    .progress-wide .ring { align-self: center; }
+    .state-boxes { grid-template-columns: minmax(0, 1fr); }
+    .feed-wide { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Light / dark switch in the top bar: shows a moon in light mode, a sun in dark mode */
+.theme-toggle { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.theme-toggle:hover { border-color: var(--primary); color: var(--primary-ink); }
+.theme-toggle .i-sun { display: none; }
+[data-theme="dark"] .theme-toggle .i-sun { display: inline; }
+[data-theme="dark"] .theme-toggle .i-moon { display: none; }
+
+/* =========================================================================
+   Dark theme: the same components, different tokens. Text keeps WCAG AA contrast.
+   ========================================================================= */
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b1020;
+    --surface: #141b33;
+    --surface-2: #1a2240;
+    --ink: #eef1fb;
+    --ink-2: #c9cfe6;
+    --muted: #a3abc8;
+    --line: #252e4f;
+    --line-2: #364170;
+
+    --primary: #3f5cf5;
+    --primary-ink: #aab9ff;
+    --primary-soft: #1d2753;
+    --focus: #8ea2ff;
+
+    --navy: #070b18;
+    --navy-2: #1a2342;
+    --navy-ink: #b8c0dc;
+
+    --open: #aabcff;      --open-bg: #1c2754;      --open-bd: #2f3e7c;
+    --prog: #cdb9ff;      --prog-bg: #2a2052;      --prog-bd: #45367f;
+    --wait: #ffc677;      --wait-bg: #3a2a10;      --wait-bd: #5d4419;
+    --done: #84deaa;      --done-bg: #12352a;      --done-bd: #1f5741;
+    --closed: #b8c0d4;    --closed-bg: #232a40;    --closed-bd: #3a4362;
+
+    --low: #b8c0d4;       --low-bg: #232a40;
+    --med: #aabcff;       --med-bg: #1c2754;
+    --high: #ffb47c;      --high-bg: #3d2613;
+    --crit: #ff9f97;      --crit-bg: #401b1b;
+
+    --danger: #ff9f97;    --danger-bg: #401b1b;
+    --good: #84deaa;      --good-bg: #12352a;
+    --warn: #ffc677;      --warn-bg: #3a2a10;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5);
+}
+[data-theme="dark"] .topbar { background: rgba(11, 16, 32, .88); }
+[data-theme="dark"] .avatar { background: #25305f; }
+[data-theme="dark"] .role-administrator { color: #dcbcff; background: #2e1c47; }
+[data-theme="dark"] .btn-danger { background: #c4372c; color: #fff; }
+[data-theme="dark"] .btn-danger:hover { background: #a82d24; }
+[data-theme="dark"] .bell-count { background: #e5484d; color: #fff; }
+[data-theme="dark"] .big-code { background: var(--surface-2); }
+[data-theme="dark"] .tl-msg.is-staff .bubble { background: #18224a; border-color: #2c3971; }
+[data-theme="dark"] .tl-msg.is-note .bubble { background: #2b2312; border-color: #5d4419; }
+[data-theme="dark"] .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06), transparent); }
+[data-theme="dark"] .triage { border-color: #34418a; }
+[data-theme="dark"] input:focus, [data-theme="dark"] select:focus, [data-theme="dark"] textarea:focus { box-shadow: 0 0 0 3px rgba(142, 162, 255, .3); }
+[data-theme="dark"] .btn-primary { box-shadow: 0 6px 18px rgba(63, 92, 245, .35); }

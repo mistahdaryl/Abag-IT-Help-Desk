@@ -35,6 +35,12 @@ public static class Ui
         _ => ""
     };
 
+    /// <summary>Plain-language status for employees, aware of whether a technician is already assigned.</summary>
+    public static string Plain(this Ticket t) =>
+        t.Status == TicketStatus.Open && t.AssignedTechnicianId is not null
+            ? "A technician has been assigned and will start on it soon."
+            : t.Status.Plain();
+
     public static string Label(this TicketPriority p) => p.ToString();
 
     public static string Icon(this TicketPriority p) => p switch
@@ -100,7 +106,7 @@ public static class Ui
     {
         ActivityTypes.Created => "submitted the ticket",
         ActivityTypes.StatusChanged => $"changed status from {StatusText(oldValue)} to {StatusText(newValue)}",
-        ActivityTypes.Claimed => "claimed the ticket",
+        ActivityTypes.Claimed => "picked up the ticket",
         ActivityTypes.Assigned => $"assigned the ticket to {newValue}",
         ActivityTypes.Reassigned => $"reassigned the ticket from {oldValue} to {newValue}",
         ActivityTypes.Unassigned => $"returned the ticket to the queue (was {oldValue})",

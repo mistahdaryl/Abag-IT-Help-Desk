@@ -190,7 +190,7 @@
                         {
                             <span class="person"><span class="avatar sm" aria-hidden="true">@Ui.Initials(t.AssignedTechnician.FullName)</span>@t.AssignedTechnician.FullName</span>
                         }
-                        else { <span class="muted">Not assigned yet</span> }
+                        else { <span class="muted">@(Model.IsStaff ? "Not assigned yet" : "Waiting for IT to pick it up")</span> }
                     </dd>
 
                     <dt>Category</dt>

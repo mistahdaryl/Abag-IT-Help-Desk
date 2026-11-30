@@ -40,6 +40,8 @@ public class DashboardViewModel
     public List<RecentItem> Recent { get; set; } = new();
     public List<WorkloadRow> Workload { get; set; } = new();
     public int DonePercent => Total == 0 ? 0 : (int)Math.Round(Done * 100.0 / Total);
+    /// <summary>Open, In Progress and Waiting on User together: everything not yet resolved.</summary>
+    public int OpenCount => StatusMix.Where(kv => kv.Key != TicketStatus.Resolved && kv.Key != TicketStatus.Closed).Sum(kv => kv.Value);
 }
 
 public class AnalyticsViewModel

@@ -46,7 +46,7 @@ else
                     }
                     else
                     {
-                        <p class="tc-plain">@t.Status.Plain()</p>
+                        <p class="tc-plain">@t.Plain()</p>
                         <p class="tc-meta">
                             <span><icon name="tag" />@t.Category?.Name</span>
                             <span><icon name="clock" />Updated <time datetime="@Ui.Iso(t.UpdatedAt)" title="@Ui.Local(t.UpdatedAt)">@Ui.Ago(t.UpdatedAt)</time></span>
@@ -56,11 +56,16 @@ else
                 <div class="tc-side">
                     @if (t.AssignedTechnician is not null)
                     {
-                        <span class="person" title="Assigned technician"><span class="avatar sm" aria-hidden="true">@Ui.Initials(t.AssignedTechnician.FullName)</span>@t.AssignedTechnician.FullName</span>
+                        <span class="person" title="Assigned technician"><span class="avatar sm" aria-hidden="true">@Ui.Initials(t.AssignedTechnician.FullName)</span>@(Model.IsStaff ? t.AssignedTechnician.FullName : t.AssignedTechnician.FullName + " is helping you")</span>
+                    }
+                    else if (Model.IsStaff)
+                    {
+                        <span class="muted small"><icon name="user-plus" />Unassigned</span>
                     }
                     else
                     {
-                        <span class="muted small"><icon name="user-plus" />Unassigned</span>
+                        @* Employees never see IT queue words like "Unassigned" (UI change, Nov 2026). *@
+                        <span class="waiting-pill"><icon name="hourglass" />Waiting for IT</span>
                     }
                     <a class="btn btn-ghost btn-sm" href="/Tickets/Details/@t.Id" aria-label="Open ticket @Ui.TicketNo(t.Id)">Open<icon name="chevron-right" /></a>
                 </div>

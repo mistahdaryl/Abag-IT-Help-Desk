@@ -2,8 +2,9 @@
 @{
     var isAdmin = Model.Role == Roles.Administrator;
     var isTech = Model.Role == Roles.Technician;
-    var maxDay = Math.Max(1, Model.Daily.Max(d => Math.Max(d.Created, d.Resolved)));
+    var maxDay = Model.Daily.Count == 0 ? 1 : Math.Max(1, Model.Daily.Max(d => Math.Max(d.Created, d.Resolved)));
     var activeTotal = Model.PriorityMix.Values.Sum();
+    var mine = isTech ? "tech=me&" : "";
 }
 <div class="stat-grid">
     @foreach (var c in Model.Cards)
@@ -31,6 +32,64 @@
             <div class="center"><a class="btn btn-primary" href="/Tickets/Create"><icon name="plus" />Submit your first ticket</a></div>
         }
     </div>
+}
+else if (!isAdmin)
+{
+    @* Technicians and employees: three simple states, no help-desk charts (UI change, Nov 2026). *@
+    <section class="card progress-card">
+        <div class="card-head">
+            <h2>Resolution progress</h2>
+            <span class="muted small">@(isTech ? "Assigned to you" : "Your tickets")</span>
+        </div>
+        <div class="progress-wide">
+            <div class="ring" style="--p:@Model.DonePercent" role="img" aria-label="@Model.DonePercent percent resolved or closed">
+                <span><strong>@Model.DonePercent%</strong><small>done</small></span>
+            </div>
+            <div class="state-boxes">
+                <a class="state-box state-open" href="/Tickets?@(mine)status=active">
+                    <strong class="state-num">@Model.OpenCount</strong>
+                    <span class="state-name"><i class="state-dot"></i>Open</span>
+                    <span class="state-hint">@(isTech ? "Includes In Progress and Waiting on User" : "Waiting for IT, being worked on, or waiting on you")</span>
+                </a>
+                <a class="state-box state-resolved" href="/Tickets?@(mine)status=Resolved">
+                    <strong class="state-num">@Model.StatusMix[TicketStatus.Resolved]</strong>
+                    <span class="state-name"><i class="state-dot"></i>Resolved</span>
+                    <span class="state-hint">@(isTech ? "Waiting for the employee to confirm" : "Please confirm the fix")</span>
+                </a>
+                <a class="state-box state-closed" href="/Tickets?@(mine)status=Closed">
+                    <strong class="state-num">@Model.StatusMix[TicketStatus.Closed]</strong>
+                    <span class="state-name"><i class="state-dot"></i>Closed</span>
+                    <span class="state-hint">Confirmed fixed</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head">
+            <h2>Recent activity</h2>
+            <span class="muted small">Your tickets</span>
+        </div>
+        @if (Model.Recent.Count == 0)
+        {
+            <partial name="_Empty" model="@(("clock", "No activity yet", "Updates on tickets will show up here."))" />
+        }
+        else
+        {
+            <ul class="feed feed-wide">
+                @foreach (var r in Model.Recent)
+                {
+                    <li>
+                        <span class="feed-icon"><icon name="@Ui.ActivityIcon(r.Action)" /></span>
+                        <div>
+                            <a href="/Tickets/Details/@r.TicketId"><strong>@r.ActorName</strong> @Ui.Describe(r.Action, r.OldValue, r.NewValue)</a>
+                            <span class="feed-meta">@Ui.TicketNo(r.TicketId) · @r.TicketTitle · <time datetime="@Ui.Iso(r.When)" title="@Ui.Local(r.When)">@Ui.Ago(r.When)</time></span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
 }
 else
 {

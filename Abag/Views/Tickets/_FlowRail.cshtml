@@ -49,7 +49,7 @@
     </ol>
     @if (!Model.IsStaff)
     {
-        <p class="flow-plain"><icon name="info" />@t.Status.Plain()</p>
+        <p class="flow-plain"><icon name="info" />@t.Plain()</p>
     }
     else if (Model.AllowedStatuses.Count > 0)
     {

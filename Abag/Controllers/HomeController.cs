@@ -47,14 +47,18 @@ public class HomeController : AbagController
         foreach (var s in TicketRules.FlowOrder) vm.StatusMix[s] = rows.Count(r => r.Status == s);
         foreach (var p in Enum.GetValues<TicketPriority>()) vm.PriorityMix[p] = rows.Count(r => r.Priority == p && Active(r.Status));
 
-        var start = DateTime.Today.AddDays(-13);
-        vm.Daily = Enumerable.Range(0, 14).Select(i =>
+        // The 14-day chart and the priority breakdown are help-desk figures: administrators only.
+        if (me.IsAdmin)
         {
-            var day = start.AddDays(i);
-            return new DayBar(day,
-                rows.Count(r => r.CreatedAt.ToLocalTime().Date == day),
-                rows.Count(r => r.ResolvedAt.HasValue && r.ResolvedAt.Value.ToLocalTime().Date == day));
-        }).ToList();
+            var start = DateTime.Today.AddDays(-13);
+            vm.Daily = Enumerable.Range(0, 14).Select(i =>
+            {
+                var day = start.AddDays(i);
+                return new DayBar(day,
+                    rows.Count(r => r.CreatedAt.ToLocalTime().Date == day),
+                    rows.Count(r => r.ResolvedAt.HasValue && r.ResolvedAt.Value.ToLocalTime().Date == day));
+            }).ToList();
+        }
 
         if (me.IsAdmin)
         {
@@ -68,17 +72,19 @@ public class HomeController : AbagController
         else if (me.IsTechnician)
         {
             var unassigned = await _db.Tickets.CountAsync(t => t.AssignedTechnicianId == null && t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed);
-            vm.Cards.Add(new StatCard("Assigned to me", rows.Count(r => Active(r.Status)), "inbox", "Open and in progress", "/Tickets?tech=me&status=active"));
+            vm.Cards.Add(new StatCard("Assigned to me", rows.Count(r => Active(r.Status)), "inbox", "Still open", "/Tickets?tech=me&status=active"));
             vm.Cards.Add(new StatCard("Unassigned queue", unassigned, "user-plus", "Ready to claim", "/Tickets?tech=none&status=active", unassigned > 0 ? "warn" : "neutral"));
             vm.Cards.Add(new StatCard("Urgent on my plate", rows.Count(r => Active(r.Status) && r.Priority >= TicketPriority.High), "flame", "High and Critical", "/Tickets?tech=me&status=active&sort=priority", "danger"));
             vm.Cards.Add(new StatCard("Resolved this week", rows.Count(r => r.ResolvedAt >= now.AddDays(-7)), "check-circle", "By you, last 7 days", "/Tickets?tech=me&status=Resolved", "good"));
         }
         else
         {
-            vm.Cards.Add(new StatCard("Open", vm.StatusMix[TicketStatus.Open], "circle-dot", "Waiting for IT", "/Tickets?status=Open"));
-            vm.Cards.Add(new StatCard("In progress", vm.StatusMix[TicketStatus.InProgress], "play", "Being worked on", "/Tickets?status=InProgress"));
-            vm.Cards.Add(new StatCard("Needs your reply", vm.StatusMix[TicketStatus.WaitingOnUser], "hourglass", "IT is waiting on you", "/Tickets?status=WaitingOnUser", vm.StatusMix[TicketStatus.WaitingOnUser] > 0 ? "warn" : "neutral"));
+            // Employees see three simple states: open (anything IT hasn't finished), resolved, closed.
+            var waiting = vm.StatusMix[TicketStatus.WaitingOnUser];
+            vm.Cards.Add(new StatCard("Open", vm.OpenCount, "circle-dot", "Waiting for IT or being worked on", "/Tickets?status=active"));
+            vm.Cards.Add(new StatCard("Needs your reply", waiting, "hourglass", "IT is waiting on you", "/Tickets?status=WaitingOnUser", waiting > 0 ? "warn" : "neutral"));
             vm.Cards.Add(new StatCard("Resolved", vm.StatusMix[TicketStatus.Resolved], "check-circle", "Please confirm the fix", "/Tickets?status=Resolved", "good"));
+            vm.Cards.Add(new StatCard("Closed", vm.StatusMix[TicketStatus.Closed], "lock", "Confirmed fixed", "/Tickets?status=Closed"));
         }
 
         // DSH-3 recent activity. Internal notes are hidden from employees.
@@ -91,7 +97,7 @@ public class HomeController : AbagController
                    orderby a.CreatedAt descending
                    select new RecentItem
                    {
-                       TicketId = t.Id, TicketTitle = t.Title, ActorName = u.FullName,
+                       TicketId = t.Id, TicketTitle = t.Title, ActorName = u.Id == me.Id ? "You" : u.FullName,
                        Action = a.Action, OldValue = a.OldValue, NewValue = a.NewValue, When = a.CreatedAt
                    };
         vm.Recent = await feed.Take(8).ToListAsync();
