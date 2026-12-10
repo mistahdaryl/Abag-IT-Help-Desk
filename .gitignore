@@ -2,6 +2,7 @@
 bin/
 obj/
 .vs/
+Abag/.data-protection/
 *.user
 
 # Logs and test output
