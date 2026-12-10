@@ -3,12 +3,27 @@ using Abag.Infrastructure;
 using Abag.Models;
 using Abag.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Keep development keys in an app-local ignored folder rather than reading
+// machine-wide DPAPI keys that may have been created under another profile.
+if (builder.Environment.IsDevelopment())
+{
+    // Avoid Windows Event Log write failures; development diagnostics go to the console.
+    builder.Logging.ClearProviders();
+    builder.Logging.AddConsole();
+
+    var keyDirectory = Path.Combine(builder.Environment.ContentRootPath, ".data-protection");
+    Directory.CreateDirectory(keyDirectory);
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+}
 
 // ---------------------------------------------------------------------------
 // DATABASE

@@ -50,7 +50,7 @@
     {
         <nav class="rail" aria-label="Main menu">
             <a class="rail-brand" href="/" aria-label="Abag home">
-                <span class="logo" aria-hidden="true">A</span>
+                <img class="logo-image" src="~/images/abag-logo.png" alt="" />
                 <span class="rail-label brand-text">Abag<small>IT Help Desk</small></span>
             </a>
             <ul class="rail-list">
@@ -89,6 +89,7 @@
         </nav>
 
         <header class="topbar">
+            <a class="mobile-brand" href="/" aria-label="Abag Help Desk home"><img src="~/images/abag-logo.png" alt="" /><span>Abag</span></a>
             <div class="topbar-title">@ViewData["Title"]</div>
             <div class="topbar-actions">
                 <a class="bell" href="/Notifications" data-live="bell" aria-label="Notifications@(unread > 0 ? $", {unread} unread" : "")">
