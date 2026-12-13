@@ -72,8 +72,6 @@
         const currentPath = location.pathname.toLowerCase();
         if (currentPath === routes.login.pathname.toLowerCase()) applyMode("login", false);
         else if (currentPath === routes.register.pathname.toLowerCase()) applyMode("register", false);
-        requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("is-ready")));
-
         window.addEventListener("popstate", () => {
             const path = location.pathname.toLowerCase();
             if (path === routes.login.pathname.toLowerCase()) applyMode("login", false);
