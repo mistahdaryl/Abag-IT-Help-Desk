@@ -581,20 +581,21 @@ button.flow-btn { cursor: pointer; }
 
 .guest-main { min-height: 100vh; display: grid; place-items: center; align-items: safe center; padding: 24px; }
 .auth {
-    position: relative; isolation: isolate; width: min(1080px, 100%); min-height: 660px;
+    position: relative; isolation: isolate; width: min(1080px, 100%); height: 660px; min-height: 660px;
     border: 1px solid var(--line); border-radius: 26px; background: var(--surface);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg); overflow: hidden;
 }
-.auth-forms { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 660px; }
+.auth-forms { position: absolute; inset: 0; z-index: 1; }
 .auth-form-panel {
-    position: relative; inset: auto; width: auto; min-width: 0; padding: 38px 44px;
-    display: flex; align-items: center; justify-content: center;
+    position: absolute; inset: 0 auto 0 0; width: 50%; padding: 38px 44px;
+    display: flex; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-gutter: stable; scrollbar-width: thin;
     opacity: 0; visibility: hidden; pointer-events: none;
-    transform: translate3d(-72px, 0, 0);
+    transform: translate3d(-64px, 0, 0);
     transition: opacity .52s ease, transform .72s cubic-bezier(.22,1,.36,1), visibility 0s linear .68s;
 }
-.auth-login-panel { grid-column: 2; transform: translate3d(72px, 0, 0); }
-.auth-register-panel { grid-column: 1; transform: translate3d(-72px, 0, 0); }
+.auth-login-panel { left: 50%; transform: translate3d(64px, 0, 0); }
+.auth-register-panel { left: 0; transform: translate3d(-64px, 0, 0); }
 .auth--login .auth-login-panel, .auth--register .auth-register-panel {
     opacity: 1; visibility: visible; pointer-events: auto; transform: translate3d(0, 0, 0);
     transition: opacity .48s ease .14s, transform .72s cubic-bezier(.22,1,.36,1) .08s, visibility 0s;
@@ -724,17 +725,17 @@ button.flow-btn { cursor: pointer; }
     .about-hero, .contact-grid { grid-template-columns: minmax(0, 1fr); }
     .feature-grid { grid-template-columns: minmax(0, 1fr); }
     .subform .form-row { grid-template-columns: minmax(0, 1fr); }
-    .auth { width: min(560px, 100%); min-height: 0; border-radius: 22px; }
-    .auth-forms { position: relative; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .auth { width: min(560px, 100%); height: auto; min-height: 0; border-radius: 22px; overflow: visible; }
+    .auth-forms { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
     .auth-form-panel {
-        position: relative; inset: auto; grid-area: 1 / 1; width: 100%; min-height: 0;
-        padding: 28px 32px; align-items: flex-start; transform: translate3d(0, 22px, 0);
-        transition: opacity .38s ease, transform .48s cubic-bezier(.22,1,.36,1), visibility 0s linear .38s;
+        position: absolute; inset: 0 auto auto 0; grid-area: 1 / 1; width: 100%; max-height: 0;
+        padding: 28px 32px; overflow: hidden; align-items: flex-start; transform: translate3d(0, 22px, 0);
+        transition: opacity .38s ease, transform .48s cubic-bezier(.22,1,.36,1), max-height .42s ease, visibility 0s linear .38s;
     }
     .auth--login .auth-login-panel, .auth--register .auth-register-panel {
-        position: relative; inset: auto; padding: 30px 32px 28px;
-        transform: translate3d(0, 0, 0);
-        transition: opacity .42s ease .1s, transform .48s cubic-bezier(.22,1,.36,1) .06s, visibility 0s;
+        position: relative; inset: auto; max-height: none; padding: 30px 32px 28px;
+        overflow: visible; transform: translate3d(0, 0, 0);
+        transition: opacity .42s ease .1s, transform .48s cubic-bezier(.22,1,.36,1) .06s, max-height .42s ease, visibility 0s;
     }
     .auth-overlay { display: none; }
     .auth-mobile-brand { display: flex; }
@@ -743,15 +744,12 @@ button.flow-btn { cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .auth-overlay,
-    .auth-form-panel,
-    .auth--login .auth-login-panel,
-    .auth--register .auth-register-panel,
-    .auth--login .auth-register-panel,
-    .auth--register .auth-login-panel,
-    .auth-overlay-copy,
-    .auth-overlay-toggle,
-    .auth-input-wrap input { transition-duration: .01ms !important; transition-delay: 0ms !important; }
+    .auth-overlay { transition: left .38s cubic-bezier(.22,1,.36,1), width .38s cubic-bezier(.22,1,.36,1), transform .38s cubic-bezier(.22,1,.36,1), border-radius .38s cubic-bezier(.22,1,.36,1) !important; }
+    .auth-form-panel { transition: opacity .28s ease, transform .32s cubic-bezier(.22,1,.36,1), visibility 0s linear .28s !important; }
+    .auth--login .auth-login-panel, .auth--register .auth-register-panel { transition: opacity .28s ease, transform .32s cubic-bezier(.22,1,.36,1), visibility 0s !important; }
+    .auth-overlay-copy, .auth-overlay-copy > * { transition: opacity .22s ease, transform .24s ease-out !important; }
+    .auth-overlay-toggle { transition: color .16s ease, background-color .16s ease !important; }
+    .auth-input-wrap input { transition: border-color .16s ease, box-shadow .16s ease !important; }
     .auth-overlay-toggle:hover { transform: none; }
 }
 
