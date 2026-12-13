@@ -1,0 +1,24 @@
+@model AuthPageViewModel
+@{
+    var inactiveLoginData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+    {
+        ["AuthInactive"] = Model.IsRegister
+    };
+    var inactiveRegisterData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+    {
+        ["AuthInactive"] = !Model.IsRegister
+    };
+}
+<div class="auth @(Model.IsRegister ? "auth--register" : "auth--login")"
+     data-auth-switcher
+     data-auth-state="@(Model.IsRegister ? "register" : "login")"
+     data-login-url="@Url.Action("Login", "Account")"
+     data-register-url="@Url.Action("Register", "Account")"
+     data-login-title="Log in · Abag Help Desk"
+     data-register-title="Create account · Abag Help Desk">
+    <div class="auth-forms">
+        <partial name="_LoginForm" model="Model.Login" view-data="inactiveLoginData" />
+        <partial name="_RegisterForm" model="Model.Register" view-data="inactiveRegisterData" />
+    </div>
+    <partial name="_AuthShell" model="Model.IsRegister" />
+</div>

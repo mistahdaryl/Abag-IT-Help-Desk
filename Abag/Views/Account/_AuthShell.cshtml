@@ -1,11 +1,19 @@
-@* Left panel shown beside the sign-in and register forms. *@
-<aside class="auth-side" aria-hidden="true">
-    <div class="auth-brand"><img class="brand-mark" src="~/images/abag-logo.png" alt="" /> Abag</div>
-    <h2>One place to report IT problems and get them fixed.</h2>
-    <ul class="auth-points">
-        <li><icon name="ticket" />Submit a ticket in under a minute</li>
-        <li><icon name="flow" />Follow every step on the Flow Rail</li>
-        <li><icon name="message" />Talk to IT right on the ticket</li>
-    </ul>
-    <p class="auth-foot">University of Cebu · Banilad</p>
-</aside>
+@model bool
+<div class="auth-overlay" aria-label="Abag account access">
+    <section class="auth-overlay-copy auth-overlay-login" data-auth-message="login" aria-hidden="@(Model ? "true" : "false")" inert="@(Model ? "inert" : null)">
+        <img class="auth-overlay-logo" src="~/images/abag-logo.png" alt="Abag" />
+        <p class="auth-overlay-kicker">IT support, made simpler</p>
+        <h2>Welcome back.</h2>
+        <p>Sign in to follow your tickets and stay connected with the IT team.</p>
+        <a class="auth-overlay-toggle" href="@Url.Action("Register", "Account")" data-auth-toggle="register">Sign Up</a>
+        <span class="auth-overlay-location">University of Cebu · Banilad</span>
+    </section>
+    <section class="auth-overlay-copy auth-overlay-register" data-auth-message="register" aria-hidden="@(!Model ? "true" : "false")" inert="@(!Model ? "inert" : null)">
+        <img class="auth-overlay-logo" src="~/images/abag-logo.png" alt="Abag" />
+        <p class="auth-overlay-kicker">ABAG IT HELP DESK</p>
+        <h2>Good to see you.</h2>
+        <p>Already have an account? Sign in and pick up where you left off.</p>
+        <a class="auth-overlay-toggle" href="@Url.Action("Login", "Account")" data-auth-toggle="login">Log In</a>
+        <span class="auth-overlay-location">University of Cebu · Banilad</span>
+    </section>
+</div>

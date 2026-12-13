@@ -1,0 +1,45 @@
+@model LoginViewModel
+@{
+    var inactive = ViewData["AuthInactive"] as bool? == true;
+    var emailId = inactive ? "Login_Email" : "Email";
+    var passwordId = inactive ? "Login_Password" : "Password";
+}
+<section class="auth-form-panel auth-login-panel" data-auth-form="login" aria-labelledby="login-title" aria-hidden="@(inactive ? "true" : "false")" inert="@(inactive ? "inert" : null)">
+    <div class="auth-form-content">
+        <a class="auth-mobile-brand" href="/Home/About"><img src="~/images/abag-logo.png" alt="" /><span>Abag <small>IT Help Desk</small></span></a>
+        <div class="auth-form-heading">
+            <span class="auth-heading-icon"><icon name="lock" /></span>
+            <p class="eyebrow">Secure access</p>
+            <h1 id="login-title" tabindex="-1">Welcome back</h1>
+            <p class="muted">Sign in with your Abag account to continue.</p>
+        </div>
+
+        <form method="post" asp-action="Login" novalidate class="@(inactive ? "auth-form" : "form auth-form")">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-error auth-validation-summary" role="alert"></div>
+
+            <div class="field auth-field">
+                <label asp-for="Email" for="@emailId">Email address</label>
+                <div class="auth-input-wrap">
+                    <icon name="mail" />
+                    <input asp-for="Email" id="@emailId" type="email" autocomplete="username" placeholder="you@company.com" />
+                </div>
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+            <div class="field auth-field">
+                <label asp-for="Password" for="@passwordId">Password</label>
+                <div class="auth-input-wrap has-password-toggle">
+                    <icon name="lock" />
+                    <input asp-for="Password" id="@passwordId" autocomplete="current-password" data-password-field />
+                    <button class="password-toggle" type="button" data-password-toggle="@passwordId" aria-label="Show password" aria-pressed="false"><icon name="eye-off" /></button>
+                </div>
+                <span asp-validation-for="Password" class="field-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block auth-submit"><icon name="lock" />Log in</button>
+        </form>
+
+        <p class="auth-switch">New to Abag? <a href="@Url.Action("Register", "Account")" data-auth-toggle="register">Sign up</a></p>
+        <p class="auth-about"><a href="/Home/About">About &amp; Contact</a></p>
+    </div>
+</section>
