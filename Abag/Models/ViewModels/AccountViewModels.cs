@@ -37,6 +37,14 @@ public class RegisterViewModel
     public string ConfirmPassword { get; set; } = "";
 }
 
+/// <summary>View composition model for the shared login and registration switcher.</summary>
+public class AuthPageViewModel
+{
+    public LoginViewModel Login { get; set; } = new();
+    public RegisterViewModel Register { get; set; } = new();
+    public bool IsRegister { get; set; }
+}
+
 public class ChangePasswordViewModel
 {
     [Required(ErrorMessage = "Enter your current password.")]
