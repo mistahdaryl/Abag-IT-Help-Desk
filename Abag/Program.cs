@@ -27,21 +27,20 @@ if (builder.Environment.IsDevelopment())
 
 // ---------------------------------------------------------------------------
 // DATABASE
-// For now the app runs on an in-memory store that is re-seeded with demo data
-// every time it starts (nothing is saved between runs).
-//
-// To switch to MySQL later (SRS 2.4):
-//   1. Add the NuGet packages Pomelo.EntityFrameworkCore.MySql 9.0.0 and
-//      Microsoft.EntityFrameworkCore.Design 9.0.x
-//   2. Keep the connection string (it has the MySQL password) OUT of source code:
-//        dotnet user-secrets set "ConnectionStrings:AbagDb" "server=localhost;port=3306;database=abag;user=root;password=..."
-//   3. Replace the UseInMemoryDatabase line below with:
-//        var cs = builder.Configuration.GetConnectionString("AbagDb");
-//        options.UseMySql(cs, ServerVersion.AutoDetect(cs));
-//   4. Run: dotnet ef migrations add InitialCreate  and  dotnet ef database update
+// The app uses MySQL (database abag_db) when the connection string "ConnectionStrings:AbagDb"
+// is set in user secrets. The password stays out of source code:
+//   dotnet user-secrets set "ConnectionStrings:AbagDb" "server=localhost;port=3306;database=abag_db;user=YOUR_USER;password=YOUR_PASSWORD"
+// Without that secret, the app falls back to the in-memory demo store, re-seeded on each start.
+// The schema is created by EF Core migrations (see db-schema.bat), and SeedData applies them.
 // ---------------------------------------------------------------------------
+var mysqlConnection = builder.Configuration.GetConnectionString("AbagDb");
 builder.Services.AddDbContext<AbagDbContext>(options =>
-    options.UseInMemoryDatabase("AbagDev"));
+{
+    if (string.IsNullOrWhiteSpace(mysqlConnection))
+        options.UseInMemoryDatabase("AbagDev");
+    else
+        options.UseMySql(mysqlConnection, new MySqlServerVersion(new Version(8, 0, 36)));
+});
 
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole>(o =>
