@@ -25,6 +25,74 @@
 
     document.querySelectorAll("[data-toast]").forEach(el => toast(el.dataset.toast, el.dataset.toastType));
 
+    // ---------- Login / registration curved panel ----------
+    document.querySelectorAll("[data-auth-switcher]").forEach(root => {
+        const routes = {
+            login: new URL(root.dataset.loginUrl, location.origin),
+            register: new URL(root.dataset.registerUrl, location.origin)
+        };
+        const panels = [...root.querySelectorAll("[data-auth-form]")];
+        const messages = [...root.querySelectorAll("[data-auth-message]")];
+
+        const applyMode = (mode, pushHistory) => {
+            if (!(mode in routes)) return;
+            const changed = root.dataset.authState !== mode;
+            const registering = mode === "register";
+            root.classList.toggle("auth--register", registering);
+            root.classList.toggle("auth--login", !registering);
+            root.dataset.authState = mode;
+
+            panels.forEach(panel => {
+                const inactive = panel.dataset.authForm !== mode;
+                panel.inert = inactive;
+                panel.setAttribute("aria-hidden", String(inactive));
+                panel.querySelector("form.auth-form")?.classList.toggle("form", !inactive);
+            });
+            messages.forEach(message => {
+                const inactive = message.dataset.authMessage !== mode;
+                message.inert = inactive;
+                message.setAttribute("aria-hidden", String(inactive));
+            });
+
+            if (pushHistory && location.pathname !== routes[mode].pathname) {
+                history.pushState({ abagAuthMode: mode }, "", routes[mode].pathname);
+            }
+            document.title = root.dataset[`${mode}Title`] || document.title;
+            if (changed) root.querySelector(`[data-auth-form="${mode}"] h1`)?.focus({ preventScroll: true });
+        };
+
+        root.querySelectorAll("[data-auth-toggle]").forEach(link => {
+            link.addEventListener("click", event => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                applyMode(link.dataset.authToggle, true);
+            });
+        });
+
+        const currentPath = location.pathname.toLowerCase();
+        if (currentPath === routes.login.pathname.toLowerCase()) applyMode("login", false);
+        else if (currentPath === routes.register.pathname.toLowerCase()) applyMode("register", false);
+        window.addEventListener("popstate", () => {
+            const path = location.pathname.toLowerCase();
+            if (path === routes.login.pathname.toLowerCase()) applyMode("login", false);
+            else if (path === routes.register.pathname.toLowerCase()) applyMode("register", false);
+            else location.reload();
+        });
+    });
+
+    document.addEventListener("click", event => {
+        const toggle = event.target.closest?.("[data-password-toggle]");
+        if (!toggle) return;
+        const input = document.getElementById(toggle.dataset.passwordToggle);
+        if (!(input instanceof HTMLInputElement)) return;
+
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        toggle.setAttribute("aria-pressed", String(show));
+        toggle.querySelector("use")?.setAttribute("href", show ? "#i-eye" : "#i-eye-off");
+    });
+
     // ---------- Confirmation dialog (NTF-2, USR-4) ----------
     const dlg = document.getElementById("confirm-dialog");
 

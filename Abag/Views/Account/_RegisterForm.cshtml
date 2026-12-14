@@ -1,0 +1,64 @@
+@model RegisterViewModel
+@{
+    var inactive = ViewData["AuthInactive"] as bool? == true;
+    var nameId = inactive ? "Register_FullName" : "FullName";
+    var emailId = inactive ? "Register_Email" : "Email";
+    var passwordId = inactive ? "Register_Password" : "Password";
+    var confirmId = inactive ? "Register_ConfirmPassword" : "ConfirmPassword";
+}
+<section class="auth-form-panel auth-register-panel" data-auth-form="register" aria-labelledby="register-title" aria-hidden="@(inactive ? "true" : "false")" inert="@(inactive ? "inert" : null)">
+    <div class="auth-form-content">
+        <a class="auth-mobile-brand" href="/Home/About"><img src="~/images/abag-logo.png" alt="" /><span>Abag <small>IT Help Desk</small></span></a>
+        <div class="auth-form-heading">
+            <span class="auth-heading-icon"><icon name="user-plus" /></span>
+            <p class="eyebrow">Get started</p>
+            <h1 id="register-title" tabindex="-1">Create your account</h1>
+            <p class="muted">Join Abag to report and track IT support requests.</p>
+        </div>
+
+        <form method="post" asp-action="Register" novalidate class="@(inactive ? "auth-form" : "form auth-form")">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-error auth-validation-summary" role="alert"></div>
+
+            <div class="field auth-field">
+                <label asp-for="FullName" for="@nameId">Full name</label>
+                <div class="auth-input-wrap">
+                    <icon name="user" />
+                    <input asp-for="FullName" id="@nameId" autocomplete="name" placeholder="e.g. Juan Dela Cruz" maxlength="100" />
+                </div>
+                <span asp-validation-for="FullName" class="field-error"></span>
+            </div>
+            <div class="field auth-field">
+                <label asp-for="Email" for="@emailId">Email address</label>
+                <div class="auth-input-wrap">
+                    <icon name="mail" />
+                    <input asp-for="Email" id="@emailId" type="email" autocomplete="email" placeholder="you@company.com" />
+                </div>
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+            <div class="field auth-field">
+                <label asp-for="Password" for="@passwordId">Password</label>
+                <div class="auth-input-wrap has-password-toggle">
+                    <icon name="lock" />
+                    <input asp-for="Password" id="@passwordId" autocomplete="new-password" aria-describedby="register-password-hint" data-password-field />
+                    <button class="password-toggle" type="button" data-password-toggle="@passwordId" aria-label="Show password" aria-pressed="false"><icon name="eye-off" /></button>
+                </div>
+                <span class="hint" id="register-password-hint">At least 8 characters with an upper-case letter, a lower-case letter and a number.</span>
+                <span asp-validation-for="Password" class="field-error"></span>
+            </div>
+            <div class="field auth-field">
+                <label asp-for="ConfirmPassword" for="@confirmId">Confirm password</label>
+                <div class="auth-input-wrap has-password-toggle">
+                    <icon name="lock" />
+                    <input asp-for="ConfirmPassword" id="@confirmId" autocomplete="new-password" aria-describedby="register-password-hint" data-password-field />
+                    <button class="password-toggle" type="button" data-password-toggle="@confirmId" aria-label="Show password" aria-pressed="false"><icon name="eye-off" /></button>
+                </div>
+                <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block auth-submit"><icon name="user-plus" />Create account</button>
+        </form>
+
+        <p class="auth-switch">Already have an account? <a href="@Url.Action("Login", "Account")" data-auth-toggle="login">Log in</a></p>
+        <p class="auth-about"><a href="/Home/About">About &amp; Contact</a></p>
+    </div>
+</section>
