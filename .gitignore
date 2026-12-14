@@ -14,3 +14,4 @@ TestResults/
 secrets.json
 appsettings.*.local.json
 *.pfx
+Abag/.data-protection/
