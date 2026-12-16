@@ -456,7 +456,20 @@ a.stat:hover { border-color: var(--primary); }
 .flow-step::before { content: ""; position: absolute; top: 21px; left: -50%; width: 100%; height: 3px; background: var(--line); z-index: 0; }
 .flow-step:first-child::before { display: none; }
 .flow-step.is-past::before, .flow-step.is-current::before { background: var(--primary); }
-.flow-step form { margin: 0; width: 100%; display: flex; justify-content: center; }
+.flow-step, .flow-btn { min-width: 0; }
+.flow-btn { width: 100%; overflow-wrap: anywhere; }
+.flow-btn:focus-visible, .tl-event:focus-visible, #activity:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.flow-btn:hover .flow-label, .flow-btn[aria-expanded="true"] .flow-label { text-decoration: underline; text-underline-offset: 4px; }
+.flow-rail .flow-hint { background: var(--primary-soft); border-radius: 1em; padding: 2px 8px; }
+#stage-info { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--primary-soft); overflow-wrap: anywhere; }
+#stage-info strong, #stage-info span { margin-right: 8px; }
+.flow-actions, .flow-plain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.flow-actions { margin-top: 12px; }
+.flow-actions form { margin: 0; }
+.flow-plain span { margin-right: auto; }
+.flow-plain .i { vertical-align: middle; }
+#activity, #reply-body, .tl-event, #monitor { scroll-margin-top: 6rem; }
+.tl-event:target { background: var(--primary-soft); border-radius: 6px; }
 .flow-btn { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 4px 4px; background: none; border: 0; font: inherit; color: var(--muted); text-align: center; border-radius: 10px; }
 button.flow-btn { cursor: pointer; }
 .flow-dot { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-2); color: var(--muted); transition: transform .12s, box-shadow .12s; }
@@ -471,9 +484,6 @@ button.flow-btn { cursor: pointer; }
 .flow-step.is-current.st-closed .flow-dot { color: var(--closed); border-color: var(--closed); background: var(--closed-bg); }
 .flow-step.is-current .flow-label { color: var(--ink); font-weight: 750; }
 .flow-step.is-current .flow-hint { color: var(--primary-ink); }
-.flow-step.is-reachable .flow-dot { border-style: dashed; border-color: var(--primary); color: var(--primary); }
-.flow-step.is-reachable .flow-hint { color: var(--primary-ink); }
-.flow-step.is-reachable button:hover .flow-dot { transform: scale(1.08); background: var(--primary-soft); box-shadow: 0 0 0 4px var(--primary-soft); }
 .flow-plain { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: .9rem; }
 .flow-plain .i { color: var(--primary); }
 
@@ -753,6 +763,14 @@ button.flow-btn { cursor: pointer; }
     .auth-overlay-toggle:hover { transform: none; }
 }
 
+@media (max-width: 540px) {
+    .flow-rail ol { grid-template-columns: 1fr; row-gap: 6px; }
+    .flow-rail .flow-step::before { left: 22px; top: -50%; width: 3px; height: 100%; }
+    .flow-step .flow-btn { flex-direction: row; min-height: 44px; gap: 10px; padding: 2px 4px; text-align: left; }
+    .flow-step .flow-label { font-size: .9rem; }
+    .flow-step .flow-dot { flex-shrink: 0; }
+    .flow-step .flow-hint { margin-left: auto; }
+}
 @media (max-width: 760px) {
     body.app { padding-bottom: 68px; }
     .rail, .rail:hover, .rail:focus-within {
@@ -778,8 +796,7 @@ button.flow-btn { cursor: pointer; }
     .stat-value { font-size: 1.5rem; }
     .ticket-card { flex-direction: column; align-items: stretch; }
     .tc-side { flex-direction: row; justify-content: space-between; align-items: center; }
-    .flow-rail { padding: 14px 6px 12px; overflow-x: auto; }
-    .flow-rail ol { min-width: 440px; }
+    .flow-rail { padding: 14px 12px; }
     .flow-dot { width: 38px; height: 38px; }
     .flow-step::before { top: 18px; }
     .flow-label { font-size: .76rem; }

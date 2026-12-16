@@ -1,4 +1,7 @@
 @model TicketListViewModel
+@{
+    var queue = Context.Request.QueryString;
+}
 @if (Model.Items.Count == 0)
 {
     <div class="card">
@@ -35,7 +38,7 @@ else
                             <span class="badge tone-danger" title="Target first response: @TicketRules.TargetText(t.Priority)"><icon name="clock" />Response overdue</span>
                         }
                     </div>
-                    <a class="tc-title" href="/Tickets/Details/@t.Id">@t.Title</a>
+                    <a class="tc-title" href="@($"/Tickets/Details/{t.Id}{queue}")">@t.Title</a>
                     @if (Model.IsStaff)
                     {
                         <p class="tc-meta">
@@ -67,7 +70,7 @@ else
                         @* Employees never see IT queue words like "Unassigned" (UI change, Nov 2026). *@
                         <span class="waiting-pill"><icon name="hourglass" />Waiting for IT</span>
                     }
-                    <a class="btn btn-ghost btn-sm" href="/Tickets/Details/@t.Id" aria-label="Open ticket @Ui.TicketNo(t.Id)">Open<icon name="chevron-right" /></a>
+                    <a class="btn btn-ghost btn-sm" href="@($"/Tickets/Details/{t.Id}{queue}")" aria-label="Open ticket @Ui.TicketNo(t.Id)">Open<icon name="chevron-right" /></a>
                 </div>
             </li>
         }

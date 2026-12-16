@@ -168,8 +168,9 @@ public class TicketsController : AbagController
         var me = Me;
         var t = await _db.Tickets
             .Include(x => x.Category).Include(x => x.Requester).Include(x => x.AssignedTechnician)
-            .Include(x => x.Comments).ThenInclude(c => c.Author)
+            .Include(x => x.Comments.Where(c => me.IsStaff || !c.IsInternal)).ThenInclude(c => c.Author)
             .Include(x => x.Activities).ThenInclude(a => a.Actor)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -199,6 +200,7 @@ public class TicketsController : AbagController
             {
                 When = a.CreatedAt,
                 Kind = "event",
+                Stage = TimelineItem.StageFor(a),
                 ActorName = a.Actor?.FullName ?? "Unknown",
                 ActorIsStaff = staffIds.Contains(a.ActorId),
                 Text = Ui.Describe(a.Action, a.OldValue, a.NewValue),

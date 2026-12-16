@@ -3,32 +3,45 @@
 ASP.NET Core MVC (.NET 10), Entity Framework Core, ASP.NET Core Identity.
 Built from *Abag System Documentation* (SRS).
 
-## Run it
+## Local development
 
-1. Open `Abag.sln` in Visual Studio.
-2. Press **F5** (or the green **https** button). Accept the prompt to trust the development certificate the first time.
-3. The browser opens on the login page.
+Open Abag.sln in Visual Studio and press F5, or run the following from the repository root with a .NET SDK that targets .NET 10.
 
-The app currently uses an **in-memory database** that is filled with demo data every time it starts.
-Nothing is saved between runs. This is intentional while the frontend and backend are finished; MySQL comes later.
+```powershell
+dotnet build Abag.sln
+dotnet run --project Abag --launch-profile http
+```
 
-| Role          | Email                      | Password       |
-|---------------|----------------------------|----------------|
-| Administrator | admin@abag.local           | Admin@123      |
-| Technician    | maria.santos@abag.local    | Tech@1234      |
-| Technician    | jose.reyes@abag.local      | Tech@1234      |
-| Employee      | ana.cruz@abag.local        | Employee@123   |
-| Employee      | mark.lim@abag.local        | Employee@123   |
-| Employee      | liza.tan@abag.local        | Employee@123   |
+The default http profile listens on http://localhost:5180. Without ConnectionStrings:AbagDb it uses an in-memory database. Set Demo__Enabled=false to skip the sample data in this profile.
+
+## Presentation demo
+
+Select **Demo** in Visual Studio and press F5, or run `dotnet run --project Abag --launch-profile Demo`. This profile always uses a fresh in-memory database and keyword triage, even when MySQL and AI credentials are configured. Restarting restores the six accounts and sample tickets.
+
+| Role | Demo email |
+|---|---|
+| Administrator | admin@abag.local |
+| Technician | maria.santos@abag.local |
+| Technician | jose.reyes@abag.local |
+| Employee | ana.cruz@abag.local |
+| Employee | mark.lim@abag.local |
+| Employee | liza.tan@abag.local |
+
+The in-memory demo and local UI tests read role passwords from `%LOCALAPPDATA%\Abag\demo-roles.json` on Windows. Use a JSON object with Administrator, Technician and Employee keys. Missing roles fall back to the generated password in `%LOCALAPPDATA%\Abag\demo-password.txt`. Setting Demo__Password for both processes overrides all roles. Keep these local files private and use disposable demo passwords only. MySQL never reads the role file.
 
 ## Tests
 
-| What | How to run | Result |
-|---|---|---|
-| **Unit tests** (`Abag.Tests`, xUnit, 58 tests): business rules, ticket service, validation, AI triage | `test.bat`, or Test → Test Explorer in Visual Studio (stop the app first) | 58 / 58 pass |
-| **UI tests** (`Abag.UiTests`, Playwright, 60 test cases): every role, end to end in a real browser | start the app (F5), then `ui-test.bat` | 60 / 60 pass |
+Run `dotnet test Abag.Tests/Abag.Tests.csproj` for xUnit. For Playwright, start a fresh disposable demo app first. The following overrides prevent use of a configured MySQL database or AI key.
 
-Every test case, test run and bug found is documented in `Docs/Abag_Test_Cases.xlsx`.
+```powershell
+dotnet run --project Abag --launch-profile http -- --ConnectionStrings:AbagDb= --Ai:ApiKey=
+```
+
+In another terminal, run `./ui-test.bat` or `dotnet run --project Abag.UiTests -- http://localhost:5180`. The suite changes data. Use Playwright Chromium or set `$env:ABAG_BROWSER_CHANNEL = "msedge"` to use installed Edge. The screenshot script uses the same URL.
+
+## Monitor
+
+Select any stage to see its latest recorded visit and jump to the event. Use Left/Right, Home/End, and Enter/Space. Staff moves require a separate confirmation or resolution submission. Only an administrator can reopen a closed ticket.
 
 ## AI ticket triage (optional)
 
@@ -73,27 +86,8 @@ dotnet user-secrets set "Ai:ApiKey" "<your Anthropic API key>"
 | 5.2 Concurrent edits | `Ticket.Version` concurrency token, checked on every status/priority change |
 | 5.3 Audit log | `AuditService`, `AuditController` (admins only) |
 
-## Switching to MySQL later
+## MySQL
 
-1. Add NuGet packages `Pomelo.EntityFrameworkCore.MySql` **9.0.0** and `Microsoft.EntityFrameworkCore.Design` **9.0.x**
-   (keep every EF Core package on 9.x: Pomelo has no EF Core 10 build).
-2. Store the connection string in **user secrets**, not in `appsettings.json` (it contains the MySQL password):
-   ```
-   dotnet user-secrets set "ConnectionStrings:AbagDb" "server=localhost;port=3306;database=abag;user=root;password=<your password>"
-   ```
-3. In `Program.cs` replace `options.UseInMemoryDatabase("AbagDev")` with
-   ```csharp
-   var cs = builder.Configuration.GetConnectionString("AbagDb");
-   options.UseMySql(cs, ServerVersion.AutoDetect(cs));
-   ```
-4. In `Data/SeedData.cs` replace `EnsureCreatedAsync()` with `MigrateAsync()`.
-5. `dotnet ef migrations add InitialCreate` then `dotnet ef database update`.
+Pomelo is already included. Set ConnectionStrings:AbagDb via .NET user secrets for the Abag project or ConnectionStrings__AbagDb in the runtime environment. Keep credentials out of source control.
 
-## Secrets and pushing to GitHub
-
-- No real passwords, API keys or connection strings are stored in this repository.
-- The Anthropic API key and the MySQL connection string go in **user secrets**
-  (`%APPDATA%\Microsoft\UserSecrets\abag-helpdesk-7f3c2a\secrets.json`), which is outside the project folder and never committed.
-  In Visual Studio: right-click the **Abag** project → **Manage User Secrets**.
-- The demo account passwords (`Admin@123`, etc.) are made-up sample data for the demo only. Don't reuse them for anything real,
-  and change or remove them before putting the app on a public server.
+Startup calls EnsureCreatedAsync and initializes Identity roles. To seed a dedicated empty MySQL demo database, use the http development profile with Demo__Enabled=true. Seeding skips databases with existing users or categories. Existing accounts and passwords are untouched. Startup does not apply migrations. The optional db-schema.bat workflow needs EF Core design tooling and a reviewed migration baseline before use with existing databases.

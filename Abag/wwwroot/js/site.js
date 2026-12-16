@@ -5,6 +5,36 @@
     const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? "";
     const AJAX = { "X-Requested-With": "XMLHttpRequest" };
 
+    // Delegate so the monitor keeps working after a live ticket refresh.
+    document.addEventListener("keydown", event => {
+        const step = event.target.closest(".flow-btn");
+        if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+        const steps = [...step.closest("ol").querySelectorAll(".flow-btn")];
+        const index = steps.indexOf(step);
+        const next = { Home: 0, End: steps.length - 1, ArrowLeft: index - 1, ArrowRight: index + 1 };
+        if (!Object.hasOwn(next, event.key)) return;
+        event.preventDefault();
+        steps[(next[event.key] + steps.length) % steps.length].focus();
+    });
+
+    // Native buttons also dispatch click for Enter and Space.
+    document.addEventListener("click", event => {
+        const step = event.target.closest(".flow-btn");
+        if (!step) return;
+        const rail = step.closest(".flow-rail");
+        const info = rail.querySelector("#stage-info");
+        const collapse = step.getAttribute("aria-expanded") === "true";
+        rail.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
+        info.hidden = collapse;
+        if (collapse) return;
+        step.setAttribute("aria-expanded", "true");
+        info.querySelector("strong").textContent = step.querySelector(".flow-label").textContent;
+        info.querySelector("span").textContent = step.dataset.summary;
+        const link = info.querySelector("a");
+        link.hidden = !step.dataset.event;
+        if (!link.hidden) link.href = "#" + step.dataset.event;
+    });
+
     // ---------- Toast messages (NTF-1) ----------
     const toastHost = document.getElementById("toasts");
     const ICONS = { success: "check-circle", error: "alert", warning: "alert", info: "info" };

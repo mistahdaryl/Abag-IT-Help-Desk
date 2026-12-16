@@ -13,8 +13,22 @@ using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
-var baseUrl = args.Length > 0 ? args[0].TrimEnd('/') : "https://localhost:7180";
+var baseUrl = args.Length > 0 ? args[0].TrimEnd('/') : "http://localhost:5180";
 var headless = !args.Contains("--headed");
+var demoPassword = Environment.GetEnvironmentVariable("Demo__Password");
+var rolePasswords = new Dictionary<string, string>();
+if (string.IsNullOrWhiteSpace(demoPassword))
+{
+    var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Abag", "demo-password.txt");
+    if (!new Uri(baseUrl).IsLoopback || !File.Exists(file))
+        throw new InvalidOperationException("Start a local development demo or set Demo__Password for the test fixture.");
+    demoPassword = (await File.ReadAllTextAsync(file)).Trim();
+    rolePasswords = await Abag.Data.DemoPasswords.LoadLocalAsync();
+}
+var anaPassword = rolePasswords.GetValueOrDefault("Employee", demoPassword);
+var mariaPassword = rolePasswords.GetValueOrDefault("Technician", demoPassword);
+var adminPassword = rolePasswords.GetValueOrDefault("Administrator", demoPassword);
+var testPassword = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12)) + "aA1";
 var stamp = DateTime.Now.ToString("HHmmss");
 var resultsDir = Path.Combine(AppContext.BaseDirectory, "TestResults");
 Directory.CreateDirectory(resultsDir);
@@ -22,7 +36,11 @@ Directory.CreateDirectory(resultsDir);
 var results = new List<(string Id, string Module, string Title, string Expected, string Actual, bool Pass)>();
 
 using var playwright = await Playwright.CreateAsync();
-await using var browser = await playwright.Chromium.LaunchAsync(new() { Headless = headless });
+await using var browser = await playwright.Chromium.LaunchAsync(new()
+{
+    Headless = headless,
+    Channel = Environment.GetEnvironmentVariable("ABAG_BROWSER_CHANNEL")
+});
 var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true, ViewportSize = new() { Width = 1280, Height = 900 } });
 context.SetDefaultTimeout(10000);
 SetDefaultExpectTimeout(10000);
@@ -103,9 +121,25 @@ async Task<string> CurrentStatus() =>
 
 int TicketIdFromUrl() => int.Parse(Regex.Match(page.Url, @"/Tickets/Details/(\d+)").Groups[1].Value);
 
-const string Ana = "ana.cruz@abag.local", AnaPw = "Employee@123";
-const string Maria = "maria.santos@abag.local", TechPw = "Tech@1234";
-const string Admin = "admin@abag.local", AdminPw = "Admin@123";
+const string Ana = "ana.cruz@abag.local";
+const string Maria = "maria.santos@abag.local";
+const string Admin = "admin@abag.local";
+
+if (args.Contains("--check-demo") && new Uri(baseUrl).IsLoopback)
+{
+    foreach (var (email, password) in new[]
+    {
+        (Admin, adminPassword), (Maria, mariaPassword), ("jose.reyes@abag.local", mariaPassword),
+        (Ana, anaPassword), ("mark.lim@abag.local", anaPassword), ("liza.tan@abag.local", anaPassword)
+    })
+    {
+        await Login(email, password);
+        await Expect(page.Locator("form[action='/Account/Logout']").First).ToBeAttachedAsync();
+        await Logout();
+        Console.WriteLine($"Demo login passed: {email}");
+    }
+    return 0;
+}
 
 var newTicketTitle = $"UI test projector {stamp}";
 var newTicketId = 0;
@@ -132,7 +166,7 @@ if (args.Contains("--screenshots"))
     await page.GotoAsync($"{baseUrl}/Account/Login");
     await Snap("01-login");
 
-    await Login(Ana, AnaPw);
+    await Login(Ana, anaPassword);
     await page.Locator(".stat").First.WaitForAsync();
     await Snap("02-employee-home");
     await page.GotoAsync($"{baseUrl}/Tickets/Create");
@@ -145,13 +179,13 @@ if (args.Contains("--screenshots"))
     await page.GotoAsync($"{baseUrl}/Tickets/Details/9");
     await Snap("04-employee-resolved-ticket");
 
-    await Login(Maria, TechPw);
+    await Login(Maria, mariaPassword);
     await page.GotoAsync($"{baseUrl}/Tickets");
     await Snap("05-technician-queue");
     await page.GotoAsync($"{baseUrl}/Tickets/Details/2");
     await Snap("06-technician-workspace");
 
-    await Login(Admin, AdminPw);
+    await Login(Admin, adminPassword);
     await page.Locator(".stat").First.WaitForAsync();
     await Snap("07-admin-dashboard");
     await page.GotoAsync($"{baseUrl}/Analytics");
@@ -161,7 +195,7 @@ if (args.Contains("--screenshots"))
     await page.GotoAsync($"{baseUrl}/Home/About");
     await Snap("10-about");
     // Nov 2026 UI update: role-specific Home pages, light and dark
-    await Login(Maria, TechPw);
+    await Login(Maria, mariaPassword);
     await page.Locator(".state-box").First.WaitForAsync();
     await Snap("11-technician-home-light");
     await page.ClickAsync("[data-theme-toggle]");
@@ -169,7 +203,7 @@ if (args.Contains("--screenshots"))
     await page.GotoAsync($"{baseUrl}/Tickets/Details/2");
     await Snap("13-technician-ticket-dark");
     await page.ClickAsync("[data-theme-toggle]");
-    await Login(Ana, AnaPw);
+    await Login(Ana, anaPassword);
     await page.Locator(".state-box").First.WaitForAsync();
     await Snap("14-employee-home");
     await page.GotoAsync($"{baseUrl}/Tickets?status=all");
@@ -251,7 +285,7 @@ await Test("TC07", "Login", "Wrong password",
     "Shows 'Incorrect email or password.' and stays on login", async () =>
 {
     await Login(Ana, "WrongPass1");
-    var msg = (await page.Locator(".validation-summary-errors").TextContentAsync() ?? "").Trim();
+    var msg = (await page.Locator(".auth-login-panel .validation-summary-errors").TextContentAsync() ?? "").Trim();
     Check(msg.Contains("Incorrect email or password."), msg);
     Check(page.Url.Contains("/Account/Login"), page.Url);
     return msg;
@@ -271,7 +305,7 @@ await Test("TC08", "Register", "Weak password is rejected",
     await page.FillAsync("#ConfirmPassword", "abc");
     await page.ClickAsync("button:has-text('Create account')");
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-    var err = (await page.Locator("[data-valmsg-for='Password']").TextContentAsync() ?? "").Trim();
+    var err = (await page.Locator(".auth-register-panel [data-valmsg-for='Password']").TextContentAsync() ?? "").Trim();
     Check(err.Length > 0, "no password error shown");
     return err;
 });
@@ -282,8 +316,8 @@ await Test("TC09", "Register", "Email already registered",
     await page.GotoAsync($"{baseUrl}/Account/Register");
     await page.FillAsync("#FullName", "Duplicate Ana");
     await page.FillAsync("#Email", Ana);
-    await page.FillAsync("#Password", "Duplicate1");
-    await page.FillAsync("#ConfirmPassword", "Duplicate1");
+    await page.FillAsync("#Password", testPassword);
+    await page.FillAsync("#ConfirmPassword", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
     var text = await page.Locator("form.form").InnerTextAsync();
@@ -299,10 +333,10 @@ await Test("TC10", "Register", "Register a new employee",
     await page.GotoAsync($"{baseUrl}/Account/Register");
     await page.FillAsync("#FullName", "Ursula Tester");
     await page.FillAsync("#Email", regEmail);
-    await page.FillAsync("#Password", "Tester123");
-    await page.FillAsync("#ConfirmPassword", "Tester123");
+    await page.FillAsync("#Password", testPassword);
+    await page.FillAsync("#ConfirmPassword", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
-    await page.WaitForURLAsync(new Regex(@"localhost:\d+/$"));
+    await page.WaitForURLAsync($"{baseUrl}/");
     Check(await page.Locator("nav.rail a[href='/Tickets']:has-text('My tickets')").CountAsync() == 1, "no My tickets menu");
     Check(await page.Locator("nav.rail a[href='/Users']").CountAsync() == 0, "admin menu visible");
     return "Logged in as Employee, menu shows My tickets";
@@ -323,14 +357,14 @@ await Test("TC12", "Login", "Account lockout after 5 failed attempts",
     await page.GotoAsync($"{baseUrl}/Account/Register");
     await page.FillAsync("#FullName", "Lock Tester");
     await page.FillAsync("#Email", lockEmail);
-    await page.FillAsync("#Password", "Tester123");
-    await page.FillAsync("#ConfirmPassword", "Tester123");
+    await page.FillAsync("#Password", testPassword);
+    await page.FillAsync("#ConfirmPassword", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
-    await page.WaitForURLAsync(new Regex(@"localhost:\d+/$"));
+    await page.WaitForURLAsync($"{baseUrl}/");
     await Logout();
     for (var i = 0; i < 5; i++) await Login(lockEmail, "Wrong" + i + "abc");
-    await Login(lockEmail, "Tester123");
-    var msg = (await page.Locator(".validation-summary-errors").TextContentAsync() ?? "").Trim();
+    await Login(lockEmail, testPassword);
+    var msg = (await page.Locator(".auth-login-panel .validation-summary-errors").TextContentAsync() ?? "").Trim();
     Check(msg.Contains("locked"), msg);
     return msg;
 });
@@ -342,7 +376,7 @@ await Test("TC12", "Login", "Account lockout after 5 failed attempts",
 await Test("TC13", "Login", "Employee login",
     "Home page greets Ana and shows her ticket figures", async () =>
 {
-    await Login(Ana, AnaPw);
+    await Login(Ana, anaPassword);
     await Expect(page.Locator(".hero h1")).ToContainTextAsync("Ana");
     await page.Locator(".stat").First.WaitForAsync();
     var cards = await page.Locator(".stat").CountAsync();
@@ -488,7 +522,7 @@ await Test("TC25", "Tickets", "Requester reopens a resolved ticket",
 await Test("TC26", "Technician", "My queue shows urgent tickets first",
     "First ticket in the queue is Critical or High priority", async () =>
 {
-    await Login(Maria, TechPw);
+    await Login(Maria, mariaPassword);
     await page.GotoAsync($"{baseUrl}/Tickets");
     var first = page.Locator(".ticket-card").First;
     var cls = await first.GetAttributeAsync("class") ?? "";
@@ -506,11 +540,26 @@ await Test("TC27", "Technician", "Claim an unassigned ticket",
     return toast;
 });
 
+await Test("MON1", "Monitor", "Inspect a reachable stage and cancel a move",
+    "No status change or page reload", async () =>
+{
+    await page.EvaluateAsync("window.__monitor = true");
+    await page.ClickAsync(".st-inprogress .flow-btn");
+    await Expect(page.Locator("#stage-info")).ToContainTextAsync("No recorded visit");
+    await page.ClickAsync("button[aria-label='Move ticket to In Progress']");
+    await Expect(page.Locator("#confirm-dialog")).ToBeVisibleAsync();
+    await page.Keyboard.PressAsync("Escape");
+    await Expect(page.Locator(".flow-btn[aria-current=step]")).ToHaveTextAsync(new Regex("Open"));
+    Check(await page.EvaluateAsync<bool>("window.__monitor === true"), "page reloaded");
+    return "Inspection and cancellation preserved Open";
+});
+
 await Test("TC28", "Technician", "Change status on the Flow Rail without reload",
     "Status becomes In Progress, page is not reloaded", async () =>
 {
     await page.EvaluateAsync("window.__noReload = true");
     await page.ClickAsync("button[aria-label='Move ticket to In Progress']");
+    await ConfirmDialog();
     var toast = await LastToast();
     await Expect(page.Locator(".flow-step.is-current .flow-label")).ToHaveTextAsync("In Progress");
     Check(await page.EvaluateAsync<bool>("window.__noReload === true"), "page reloaded");
@@ -543,6 +592,7 @@ await Test("TC31", "Technician", "Ask the requester for information",
     "Status becomes Waiting on User", async () =>
 {
     await page.ClickAsync("button[aria-label='Move ticket to Waiting on User']");
+    await ConfirmDialog();
     await Expect(page.Locator(".flow-step.is-current .flow-label")).ToHaveTextAsync("Waiting on User");
     return "Waiting on User";
 });
@@ -554,7 +604,7 @@ await Test("TC31", "Technician", "Ask the requester for information",
 await Test("TC32", "Notifications", "Requester is notified",
     "Bell shows unread count and the list mentions the ticket", async () =>
 {
-    await Login(Ana, AnaPw);
+    await Login(Ana, anaPassword);
     var bell = (await page.Locator(".bell-count").TextContentAsync() ?? "").Trim();
     await page.GotoAsync($"{baseUrl}/Notifications");
     var list = await page.Locator(".notes").InnerTextAsync();
@@ -569,7 +619,7 @@ await Test("TC33", "Tickets", "Internal notes are hidden from the requester",
     var body = await page.Locator("main").InnerTextAsync();
     Check(body.Contains("Which laptop do you use?"), "public reply missing");
     Check(!body.Contains("HDMI wall plate"), "internal note visible!");
-    Check(await page.Locator("button.flow-btn").CountAsync() == 0, "employee can change status");
+    Check(await page.Locator(".flow-actions, form[action*='/ChangeStatus/']").CountAsync() == 0, "employee can change status");
     return "Public reply visible, internal note hidden, no status buttons";
 });
 
@@ -590,7 +640,7 @@ await Test("TC34", "Tickets", "Requester reply moves ticket back to In Progress"
 await Test("TC35", "Resolution", "Resolution summary is required",
     "Clicking Mark resolved with an empty box keeps the dialog open and the status unchanged", async () =>
 {
-    await Login(Maria, TechPw);
+    await Login(Maria, mariaPassword);
     await page.GotoAsync($"{baseUrl}/Tickets/Details/{newTicketId}");
     await page.ClickAsync("button[aria-label='Move ticket to Resolved']");
     await page.ClickAsync("#resolve-dialog button:has-text('Mark resolved')");
@@ -615,7 +665,7 @@ await Test("TC36", "Resolution", "Resolve with a summary",
 await Test("TC37", "Tickets", "Requester confirms the fix",
     "Ticket becomes Closed and read-only", async () =>
 {
-    await Login(Ana, AnaPw);
+    await Login(Ana, anaPassword);
     await page.GotoAsync($"{baseUrl}/Tickets/Details/{newTicketId}");
     await Expect(page.Locator(".resolution")).ToContainTextAsync("Replaced the HDMI cable");
     await page.ClickAsync("button:has-text(\"Yes, it's fixed\")");
@@ -625,6 +675,50 @@ await Test("TC37", "Tickets", "Requester confirms the fix",
     return "Closed, reply box removed";
 });
 
+await Test("MON2", "Monitor", "Navigate closed history with the keyboard",
+    "Five steps, latest visit, no status actions", async () =>
+{
+    var steps = page.Locator(".flow-btn");
+    await Expect(steps).ToHaveCountAsync(5);
+    await steps.First.FocusAsync();
+    await page.Keyboard.PressAsync("End");
+    await Expect(steps.Last).ToBeFocusedAsync();
+    await page.Keyboard.PressAsync("Home");
+    await page.Keyboard.PressAsync("ArrowRight");
+    await page.Keyboard.PressAsync("Space");
+    await Expect(steps.Nth(1)).ToHaveAttributeAsync("aria-expanded", "true");
+    await page.Keyboard.PressAsync("ArrowLeft");
+    await page.Keyboard.PressAsync("Enter");
+    await Expect(page.Locator("#stage-info strong")).ToHaveTextAsync("Open");
+    await page.ClickAsync("#stage-info a");
+    await Expect(page.Locator(".tl-event:target")).ToBeFocusedAsync();
+    await Expect(page.Locator(".flow-btn[aria-current=step] .flow-label")).ToHaveTextAsync("Closed");
+    await Expect(page.Locator(".flow-plain")).ToContainTextAsync("Closed. No further changes.");
+    await Expect(page.Locator(".flow-actions, #reply-body")).ToHaveCountAsync(0);
+    return "Closed and locked";
+});
+
+await Test("MON3", "Monitor", "Return to filtered tickets on a narrow screen",
+    "All labels fit and queue filters survive", async () =>
+{
+    await page.SetViewportSizeAsync(320, 740);
+    try
+    {
+        var queue = $"{baseUrl}/Tickets?status=Closed&sort=newest&page=1";
+        await page.GotoAsync(queue);
+        await page.Locator(".tc-title").First.ClickAsync();
+        await Expect(page.Locator(".flow-label")).ToHaveCountAsync(5);
+        Check(await page.EvaluateAsync<bool>(@"Array.from(document.querySelectorAll('.flow-label')).every(el => {
+            const r = el.getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+        })"), "clipped label");
+        await page.ClickAsync(".back");
+        await Expect(page).ToHaveURLAsync(queue);
+        return "320px queue round trip";
+    }
+    finally { await page.SetViewportSizeAsync(1280, 900); }
+});
+
 // ---------------------------------------------------------------------------
 // 7. Administrator
 // ---------------------------------------------------------------------------
@@ -632,7 +726,7 @@ await Test("TC37", "Tickets", "Requester confirms the fix",
 await Test("TC38", "Dashboard", "Admin dashboard",
     "Shows 4 stat cards and the technician workload table", async () =>
 {
-    await Login(Admin, AdminPw);
+    await Login(Admin, adminPassword);
     await page.Locator(".stat").First.WaitForAsync();
     await Expect(page.Locator("h2:has-text('Technician workload')")).ToBeVisibleAsync();
     return $"{await page.Locator(".stat").CountAsync()} stat cards and workload table";
@@ -662,7 +756,7 @@ await Test("TC40", "Users", "Create a technician with IT personnel details",
     await Expect(page.Locator("[data-show-when-role]")).ToBeVisibleAsync();
     await page.SelectOptionAsync("#SpecializationId", new SelectOptionValue { Label = "Printer" });
     await page.FillAsync("#ContactNumber", "0917 123 4567");
-    await page.FillAsync("#Password", "TempPass1");
+    await page.FillAsync("#Password", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
     var toast = await LastToast();
     await page.GotoAsync($"{baseUrl}/Users?q=Tina");
@@ -687,14 +781,14 @@ await Test("TC42", "Users", "Duplicate email and invalid phone",
     await page.FillAsync("#Email", techEmail);
     await page.ClickAsync(".role-option:has-text('Technician')");
     await page.FillAsync("#ContactNumber", "call me maybe");
-    await page.FillAsync("#Password", "TempPass1");
+    await page.FillAsync("#Password", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
     var phone = (await page.Locator("[data-valmsg-for='ContactNumber']").TextContentAsync() ?? "").Trim();
     Check(phone == "Enter a valid phone number.", "phone: " + phone);
     // Fix the phone; the duplicate email is then reported.
     await page.FillAsync("#ContactNumber", "0917 123 4567");
-    await page.FillAsync("#Password", "TempPass1");
+    await page.FillAsync("#Password", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
     var email = (await page.Locator("[data-valmsg-for='Email']").TextContentAsync() ?? "").Trim();
@@ -748,7 +842,7 @@ await Test("TC46", "Users", "Reset a password",
     await row.Locator("button:has-text('Reset password')").ClickAsync();
     await ConfirmDialog();
     tempPassword = (await page.Locator(".big-code").TextContentAsync() ?? "").Trim();
-    Check(Regex.IsMatch(tempPassword, "^[A-Z][a-z]{4}[0-9]{5}$"), "temp: " + tempPassword);
+    Check(Regex.IsMatch(tempPassword, "^[A-Z][a-z]{4}[0-9]{5}$"), "Unexpected temporary password format");
     await Expect(page.Locator("tbody")).ToContainTextAsync("Must change password");
     return "Temporary password shown";
 });
@@ -760,7 +854,7 @@ await Test("TC47", "Users", "Delete a user without history",
     await page.FillAsync("#FullName", "Delete Me");
     await page.FillAsync("#Email", deleteEmail);
     await page.ClickAsync(".role-option:has-text('Employee')");
-    await page.FillAsync("#Password", "TempPass1");
+    await page.FillAsync("#Password", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
     await LastToast();
     await page.GotoAsync($"{baseUrl}/Users?q={deleteEmail}");
@@ -888,8 +982,8 @@ await Test("TC55", "Messages", "Admin reads and deletes a contact message",
 await Test("TC56", "Login", "Deactivated user cannot log in",
     "Shows 'This account has been deactivated.'", async () =>
 {
-    await Login(regEmail, "Tester123");
-    var msg = (await page.Locator(".validation-summary-errors").TextContentAsync() ?? "").Trim();
+    await Login(regEmail, testPassword);
+    var msg = (await page.Locator(".auth-login-panel .validation-summary-errors").TextContentAsync() ?? "").Trim();
     Check(msg.Contains("deactivated"), msg);
     return msg;
 });
@@ -902,8 +996,8 @@ await Test("TC57", "Login", "Temporary password forces a password change",
     await page.GotoAsync($"{baseUrl}/Tickets");
     Check(page.Url.Contains("/Account/ChangePassword"), "could open /Tickets");
     await page.FillAsync("#CurrentPassword", tempPassword);
-    await page.FillAsync("#NewPassword", "NewPass123");
-    await page.FillAsync("#ConfirmPassword", "NewPass123");
+    await page.FillAsync("#NewPassword", testPassword);
+    await page.FillAsync("#ConfirmPassword", testPassword);
     await page.ClickAsync("button:has-text('Change password')");
     var toast = await LastToast();
     return toast;
@@ -920,7 +1014,7 @@ await Test("TC58", "Responsive", "Mobile layout",
     var p = await phone.NewPageAsync();
     await p.GotoAsync($"{baseUrl}/Account/Login");
     await p.FillAsync("#Email", Ana);
-    await p.FillAsync("#Password", AnaPw);
+    await p.FillAsync("#Password", anaPassword);
     await p.ClickAsync("button:has-text('Log in')");
     await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
     var box = await p.Locator("nav.rail").BoundingBoxAsync();
@@ -938,7 +1032,7 @@ await Test("TC59", "Responsive", "Admin pages fit a phone screen",
     var p = await phone.NewPageAsync();
     await p.GotoAsync($"{baseUrl}/Account/Login");
     await p.FillAsync("#Email", Admin);
-    await p.FillAsync("#Password", AdminPw);
+    await p.FillAsync("#Password", adminPassword);
     await p.ClickAsync("button:has-text('Log in')");
     await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
     var bad = new List<string>();
@@ -962,14 +1056,14 @@ await Test("TC60", "Users", "Deleting a technician removes their IT personnel re
         var text = await page.Locator(".about-stats").InnerTextAsync();
         return int.Parse(Regex.Match(text, @"(\d+)\s*IT personnel").Groups[1].Value);
     }
-    await Login(Admin, AdminPw);
+    await Login(Admin, adminPassword);
     var before = await PersonnelCount();
     var email = $"ui.deltech.{stamp}@abag.local";
     await page.GotoAsync($"{baseUrl}/Users/Create");
     await page.FillAsync("#FullName", "Temporary Tech");
     await page.FillAsync("#Email", email);
     await page.ClickAsync(".role-option:has-text('Technician')");
-    await page.FillAsync("#Password", "TempPass1");
+    await page.FillAsync("#Password", testPassword);
     await page.ClickAsync("button:has-text('Create account')");
     await LastToast();
     var during = await PersonnelCount();
@@ -998,7 +1092,7 @@ async Task<string> OverviewText()
 await Test("TC61", "Dashboard", "Technician Home shows only what a technician needs",
     "No 'Ticket activity' chart or 'Priority of open tickets'; Resolution progress shows Open, Resolved, Closed", async () =>
 {
-    await Login(Maria, TechPw);
+    await Login(Maria, mariaPassword);
     var text = await OverviewText();
     Check(!text.Contains("Ticket activity"), "Ticket activity chart still shown");
     Check(!text.Contains("Priority of open tickets"), "Priority card still shown");
@@ -1013,7 +1107,7 @@ await Test("TC61", "Dashboard", "Technician Home shows only what a technician ne
 await Test("TC62", "Dashboard", "Employee Home hides IT-only figures",
     "Cards are Open, Needs your reply, Resolved, Closed; no chart, no priority breakdown, no 'Claim'", async () =>
 {
-    await Login(Ana, AnaPw);
+    await Login(Ana, anaPassword);
     var text = await OverviewText();
     var labels = (await page.Locator(".stat .stat-label").AllInnerTextsAsync()).Select(x => x.Trim()).ToList();
     Check(string.Join(",", labels) == "Open,Needs your reply,Resolved,Closed", "cards: " + string.Join(",", labels));
@@ -1050,7 +1144,7 @@ await Test("TC63", "Tickets", "Employee sees 'Waiting for IT', never 'Unassigned
 await Test("TC64", "Dashboard", "Administrator Home keeps the full dashboard",
     "Admin still sees Ticket activity, Priority of open tickets and Technician workload", async () =>
 {
-    await Login(Admin, AdminPw);
+    await Login(Admin, adminPassword);
     var text = await OverviewText();
     Check(text.Contains("Ticket activity") && text.Contains("Priority of open tickets") && text.Contains("Technician workload"), "admin dashboard incomplete");
     return "All admin sections present";
@@ -1084,7 +1178,7 @@ await Test("TC66", "Theme", "Dark mode on a phone screen",
     await p.GotoAsync($"{baseUrl}/Account/Login");
     await p.EvaluateAsync("localStorage.setItem('abag-theme','dark')");
     await p.FillAsync("#Email", Maria);
-    await p.FillAsync("#Password", TechPw);
+    await p.FillAsync("#Password", mariaPassword);
     await p.ClickAsync("button:has-text('Log in')");
     await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
     var problems = new List<string>();

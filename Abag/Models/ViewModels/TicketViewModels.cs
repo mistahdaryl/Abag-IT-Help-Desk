@@ -73,6 +73,16 @@ public class TicketListViewModel
 
 public class TimelineItem
 {
+    public TicketStatus? Stage { get; init; }
+
+    public static TicketStatus? StageFor(TicketActivity activity)
+    {
+        if (activity.Action == ActivityTypes.Created) return TicketStatus.Open;
+        if (activity.Action is not (ActivityTypes.StatusChanged or ActivityTypes.Reopened)) return null;
+        return Enum.TryParse<TicketStatus>(activity.NewValue, out var stage) && Enum.IsDefined(stage)
+            ? stage : null;
+    }
+
     public DateTime When { get; set; }
     public string Kind { get; set; } = "event"; // reply | note | event
     public string ActorName { get; set; } = "";

@@ -5,7 +5,7 @@
     ViewData["Nav"] = "tickets";
 }
 <div class="page" data-live="ticket">
-    <a class="back" href="/Tickets"><icon name="chevron-left" />Back to tickets</a>
+    <a class="back" href="@($"/Tickets{Context.Request.QueryString}")"><icon name="chevron-left" />Back to tickets</a>
 
     <div class="ticket-head">
         <div>
@@ -106,15 +106,17 @@
 
             <section class="card">
                 <div class="card-head">
-                    <h2>Activity</h2>
+                    <h2 id="activity" tabindex="-1">Activity</h2>
+                    <a class="small" href="#monitor">Back to status</a>
                     <span class="muted small">@Model.Timeline.Count update@(Model.Timeline.Count == 1 ? "" : "s")</span>
                 </div>
                 <ol class="timeline">
-                    @foreach (var item in Model.Timeline)
+                    @for (var i = 0; i < Model.Timeline.Count; i++)
                     {
+                        var item = Model.Timeline[i];
                         if (item.Kind == "event")
                         {
-                            <li class="tl-event">
+                            <li class="tl-event" id="event-@i" tabindex="-1">
                                 <span class="tl-icon"><icon name="@item.Icon" /></span>
                                 <span><strong>@item.ActorName</strong> @item.Text</span>
                                 <time datetime="@Ui.Iso(item.When)" title="@Ui.Local(item.When)">@Ui.Ago(item.When)</time>

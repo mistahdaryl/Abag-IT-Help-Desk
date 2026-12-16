@@ -31,7 +31,7 @@ if (builder.Environment.IsDevelopment())
 // is set in user secrets. The password stays out of source code:
 //   dotnet user-secrets set "ConnectionStrings:AbagDb" "server=localhost;port=3306;database=abag_db;user=YOUR_USER;password=YOUR_PASSWORD"
 // Without that secret, the app falls back to the in-memory demo store, re-seeded on each start.
-// The schema is created by EF Core migrations (see db-schema.bat), and SeedData applies them.
+// Development demo fixtures default to in-memory. Empty MySQL stores require explicit opt-in.
 // ---------------------------------------------------------------------------
 var mysqlConnection = builder.Configuration.GetConnectionString("AbagDb");
 builder.Services.AddDbContext<AbagDbContext>(options =>

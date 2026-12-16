@@ -1,59 +1,65 @@
 @model TicketDetailsViewModel
 @{
     var t = Model.Ticket;
-    var currentIndex = Array.IndexOf(TicketRules.FlowOrder, t.Status);
+    var locked = t.Status == TicketStatus.Closed;
+    var visits = new Dictionary<TicketStatus, int>();
+    for (var i = 0; i < Model.Timeline.Count; i++)
+        if (Model.Timeline[i].Stage is TicketStatus stage) visits[stage] = i;
 }
-@* The Flow Rail (TRK-2): shows the current status with text + icon, and lets staff change it (ASG-4, ASG-5). *@
-<nav class="flow-rail" aria-label="Ticket status">
+<nav class="flow-rail" id="monitor" aria-label="Ticket status" tabindex="-1">
     <ol>
-        @for (var i = 0; i < TicketRules.FlowOrder.Length; i++)
+        @foreach (var s in TicketRules.FlowOrder)
         {
-            var s = TicketRules.FlowOrder[i];
-            var isCurrent = s == t.Status;
-            var isPast = i < currentIndex && !(s == TicketStatus.WaitingOnUser && t.Status != TicketStatus.WaitingOnUser);
-            var canMove = Model.AllowedStatuses.Contains(s);
-            <li class="flow-step @s.Css() @(isCurrent ? "is-current" : "") @(isPast ? "is-past" : "") @(canMove ? "is-reachable" : "")">
-                @if (canMove && s == TicketStatus.Resolved)
-                {
-                    @* Resolving needs a resolution summary, so this step opens a dialog instead of saving at once. *@
-                    <button type="button" class="flow-btn" data-open="#resolve-dialog" aria-label="Move ticket to Resolved">
-                        <span class="flow-dot"><icon name="@s.Icon()" /></span>
-                        <span class="flow-label">@s.Label()</span>
-                        <span class="flow-hint">Move here</span>
-                    </button>
-                }
-                else if (canMove)
-                {
-                    <form method="post" asp-antiforgery="true" action="/Tickets/ChangeStatus/@t.Id" data-ajax
-                          data-confirm="@(s == TicketStatus.Closed ? "Close this ticket? Closed tickets become read-only." : null)"
-                          data-confirm-ok="@(s == TicketStatus.Closed ? "Close ticket" : null)">
-                        <input type="hidden" name="status" value="@s" />
-                        <input type="hidden" name="version" value="@t.Version" />
-                        <button class="flow-btn" aria-label="Move ticket to @s.Label()">
-                            <span class="flow-dot"><icon name="@s.Icon()" /></span>
-                            <span class="flow-label">@s.Label()</span>
-                            <span class="flow-hint">Move here</span>
-                        </button>
-                    </form>
-                }
-                else
-                {
-                    <div class="flow-btn" aria-current="@(isCurrent ? "step" : null)">
-                        <span class="flow-dot"><icon name="@(isPast ? "check" : s.Icon())" /></span>
-                        <span class="flow-label">@s.Label()</span>
-                        @if (isCurrent) { <span class="flow-hint">Current</span> }
-                    </div>
-                }
+            var current = s == t.Status;
+            var visited = visits.TryGetValue(s, out var index);
+            var entry = visited ? Model.Timeline[index] : null;
+            <li class="flow-step @s.Css() @(current ? "is-current" : visited ? "is-past" : "")">
+                <button type="button" class="flow-btn" aria-current="@(current ? "step" : null)"
+                        aria-label="Inspect @s.Label()" aria-controls="stage-info" aria-expanded="false"
+                        data-event="@(visited ? $"event-{index}" : null)"
+                        data-summary="@(entry != null ? $"{entry.ActorName} · {Ui.Local(entry.When)}" : current ? "Current status" : "No recorded visit")">
+                    <span class="flow-dot"><icon name="@(visited && !current ? "check" : s.Icon())" /></span>
+                    <span class="flow-label">@s.Label()</span>
+                    @if (current) { <span class="flow-hint">Current</span> }
+                </button>
             </li>
         }
     </ol>
-    @if (!Model.IsStaff)
+    <div id="stage-info" aria-live="polite" hidden>
+        <strong></strong> <span></span> <a hidden>View latest event</a>
+    </div>
+    <div class="flow-plain">
+        <span><icon name="@(locked ? "lock" : "info")" />
+            @(locked || !Model.IsStaff ? t.Plain() : "Select a stage to inspect its history.")
+        </span>
+        <a href="#activity">Activity</a>
+        @if (Model.CanReply || Model.CanNote)
+        {
+            <a href="#reply-body">@(Model.CanReply ? "Reply" : "Add note")</a>
+        }
+    </div>
+    @if (Model.AllowedStatuses.Count > 0)
     {
-        <p class="flow-plain"><icon name="info" />@t.Plain()</p>
-    }
-    else if (Model.AllowedStatuses.Count > 0)
-    {
-        <p class="flow-plain"><icon name="info" />Click a highlighted step to change the status. It saves immediately.</p>
+        <div class="flow-actions" role="group" aria-label="Change ticket status">
+            @foreach (var s in Model.AllowedStatuses)
+            {
+                @if (s == TicketStatus.Resolved)
+                {
+                    <button type="button" class="btn btn-ghost btn-sm" data-open="#resolve-dialog" aria-label="Move ticket to Resolved">Mark resolved</button>
+                }
+                else
+                {
+                    var action = locked ? "Reopen ticket" : s == TicketStatus.Closed ? "Close ticket" : $"Move to {s.Label()}";
+                    <form method="post" asp-antiforgery="true" action="/Tickets/ChangeStatus/@t.Id" data-ajax
+                          data-confirm="@(s == TicketStatus.Closed ? "Close this ticket? Closed tickets become read-only." : $"{action}?")"
+                          data-confirm-ok="@action">
+                        <input type="hidden" name="status" value="@s" />
+                        <input type="hidden" name="version" value="@t.Version" />
+                        <button class="btn btn-ghost btn-sm" aria-label="@(locked ? action : $"Move ticket to {s.Label()}")">@action</button>
+                    </form>
+                }
+            }
+        </div>
     }
 </nav>
 

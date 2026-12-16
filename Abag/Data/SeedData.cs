@@ -23,7 +23,29 @@ public static class SeedData
             if (!await roles.RoleExistsAsync(role))
                 await roles.CreateAsync(new IdentityRole(role));
 
-        if (await db.Users.AnyAsync()) return;
+        // Persistent development databases must explicitly opt in to demo data.
+        var config = services.GetRequiredService<IConfiguration>();
+        if (!services.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
+            !config.GetValue("Demo:Enabled", db.Database.IsInMemory())) return;
+
+        if (await db.Users.AnyAsync() || await db.Categories.AnyAsync()) return;
+
+        var demoPassword = config["Demo:Password"];
+        var rolePasswords = db.Database.IsInMemory() && string.IsNullOrWhiteSpace(demoPassword)
+            ? await DemoPasswords.LoadLocalAsync() : new Dictionary<string, string>();
+        if (string.IsNullOrWhiteSpace(demoPassword))
+        {
+            // Local, disposable fixtures only. Never put a generated password in source or logs.
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Abag");
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, "demo-password.txt");
+            if (!File.Exists(file))
+            {
+                var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24)) + "aA1";
+                await File.WriteAllTextAsync(file, password);
+            }
+            demoPassword = (await File.ReadAllTextAsync(file)).Trim();
+        }
 
         var now = DateTime.UtcNow;
 
@@ -34,7 +56,7 @@ public static class SeedData
                 FullName = name, Email = email, UserName = email, EmailConfirmed = true,
                 CreatedAt = now.AddDays(-daysAgo)
             };
-            var result = await users.CreateAsync(u, password);
+            var result = await users.CreateAsync(u, rolePasswords.GetValueOrDefault(role, password));
             if (!result.Succeeded)
                 throw new InvalidOperationException("Seeding user failed: " +
                     string.Join("; ", result.Errors.Select(e => e.Description)));
@@ -42,12 +64,12 @@ public static class SeedData
             return u;
         }
 
-        var admin = await AddUser("System Administrator", "admin@abag.local", Roles.Administrator, "Admin@123", 120);
-        var maria = await AddUser("Maria Santos", "maria.santos@abag.local", Roles.Technician, "Tech@1234", 110);
-        var jose = await AddUser("Jose Reyes", "jose.reyes@abag.local", Roles.Technician, "Tech@1234", 100);
-        var ana = await AddUser("Ana Cruz", "ana.cruz@abag.local", Roles.Employee, "Employee@123", 90);
-        var mark = await AddUser("Mark Lim", "mark.lim@abag.local", Roles.Employee, "Employee@123", 80);
-        var liza = await AddUser("Liza Tan", "liza.tan@abag.local", Roles.Employee, "Employee@123", 70);
+        var admin = await AddUser("System Administrator", "admin@abag.local", Roles.Administrator, demoPassword, 120);
+        var maria = await AddUser("Maria Santos", "maria.santos@abag.local", Roles.Technician, demoPassword, 110);
+        var jose = await AddUser("Jose Reyes", "jose.reyes@abag.local", Roles.Technician, demoPassword, 100);
+        var ana = await AddUser("Ana Cruz", "ana.cruz@abag.local", Roles.Employee, demoPassword, 90);
+        var mark = await AddUser("Mark Lim", "mark.lim@abag.local", Roles.Employee, demoPassword, 80);
+        var liza = await AddUser("Liza Tan", "liza.tan@abag.local", Roles.Employee, demoPassword, 70);
 
         var cats = new[]
         {
